@@ -3,6 +3,7 @@ import heroCommunity from '@/public/images/hero-community.jpg'
 import equalityCommunity from '@/public/images/equality-community.jpg'
 import successStory from '@/public/images/success-story.jpg'
 import ecosystem from '@/public/images/ecosystem.jpg'
+import workingTogether from '@/public/images/working-together.jpg'
 import { Container } from '@/components/elements/container'
 import { Eyebrow } from '@/components/elements/eyebrow'
 import { Heading } from '@/components/elements/heading'
@@ -247,19 +248,29 @@ export default function Page() {
       {/* Call to action */}
       <section className="py-16">
         <Container>
-          <Card className="flex flex-col items-start gap-6 bg-olive-950 p-10 ring-0 sm:p-16 dark:bg-olive-900">
-            <Subheading className="max-w-2xl text-white">Ready to build housing that does more?</Subheading>
-            <Text className="max-w-xl text-olive-300">
-              <p>Join edynsgate as a property partner, or sign in to your tenant portal to get started.</p>
-            </Text>
-            <div className="flex flex-wrap items-center gap-3">
-              <ButtonLink href="/partners/login" size="lg" color="light">
-                Become a partner
-              </ButtonLink>
-              <PlainButtonLink href="/tenants/login" size="lg" color="light">
-                Tenant log in <ArrowNarrowRightIcon />
-              </PlainButtonLink>
+          {/* Closing panel: copy left, "everything working together" photo right (stacks on phones). */}
+          <Card className="grid items-center gap-10 bg-olive-950 p-10 ring-0 sm:p-16 lg:grid-cols-2 dark:bg-olive-900">
+            <div className="flex flex-col items-start gap-6">
+              <Subheading className="max-w-2xl text-white">Ready to build housing that does more?</Subheading>
+              <Text className="max-w-xl text-olive-300">
+                <p>Join edynsgate as a property partner, or sign in to your tenant portal to get started.</p>
+              </Text>
+              <div className="flex flex-wrap items-center gap-3">
+                <ButtonLink href="/partners/login" size="lg" color="light">
+                  Become a partner
+                </ButtonLink>
+                <PlainButtonLink href="/tenants/login" size="lg" color="light">
+                  Tenant log in <ArrowNarrowRightIcon />
+                </PlainButtonLink>
+              </div>
             </div>
+            <Image
+              src={workingTogether}
+              alt="Everything working together: families walking past a hands-on science table, community gardeners, a light-rail train, wind turbines, and solar-roofed homes."
+              placeholder="blur"
+              sizes="(min-width: 1024px) 40vw, 100vw"
+              className="h-auto w-full rounded-2xl object-cover"
+            />
           </Card>
         </Container>
       </section>
