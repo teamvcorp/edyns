@@ -4,6 +4,10 @@ import equalityCommunity from '@/public/images/equality-community.jpg'
 import successStory from '@/public/images/success-story.jpg'
 import ecosystem from '@/public/images/ecosystem.jpg'
 import workingTogether from '@/public/images/working-together.jpg'
+import renewedHousing from '@/public/images/renewed-housing.jpg'
+import educationHub from '@/public/images/education-hub.jpg'
+import sustainableTech from '@/public/images/sustainable-tech.jpg'
+import propertyPartners from '@/public/images/property-partners.jpg'
 import { Container } from '@/components/elements/container'
 import { Eyebrow } from '@/components/elements/eyebrow'
 import { Heading } from '@/components/elements/heading'
@@ -45,16 +49,28 @@ const pillars: {
     icon: BuildingIcon,
     title: 'Housing',
     body: 'Stable, dignified homes managed in partnership with property owners who want their buildings to do more.',
+    image: {
+      src: renewedHousing,
+      alt: 'A renovated brick apartment complex where neighbors relax on benches and children play in a splash fountain.',
+    },
   },
   {
     icon: EducationCapIcon,
     title: 'Education',
     body: 'Learning and skills woven into where people live, so opportunity is never more than a doorstep away.',
+    image: {
+      src: educationHub,
+      alt: 'Children and adults learning together with tablets and building blocks in a bright community learning room.',
+    },
   },
   {
     icon: SunIcon,
     title: 'Sustainability',
     body: 'Resource-efficient buildings and programs that lower costs for residents and footprint for the planet.',
+    image: {
+      src: sustainableTech,
+      alt: 'Solar panels and green roofs over homes, with rain barrels and residents tending vegetable gardens below.',
+    },
   },
   {
     icon: HeartIcon,
@@ -163,6 +179,14 @@ export default function Page() {
           </div>
           <div className="grid gap-6 lg:grid-cols-2">
             <Card className="flex flex-col items-start gap-5">
+              {/* Pairs with the Tenants card photo: same crop and sizes. */}
+              <Image
+                src={propertyPartners}
+                alt="A property owner shakes hands with the community redevelopment team outside a renovated building."
+                placeholder="blur"
+                sizes="(min-width: 1024px) 50vw, 100vw"
+                className="aspect-video w-full rounded-2xl object-cover object-top"
+              />
               <span className="inline-flex size-10 items-center justify-center rounded-full bg-olive-950/5 text-olive-950 dark:bg-white/10 dark:text-white">
                 <BuildingIcon className="size-5" />
               </span>

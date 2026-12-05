@@ -1,4 +1,6 @@
 import type { Metadata } from 'next'
+import Image from 'next/image'
+import propertyPartners from '@/public/images/property-partners.jpg'
 import { Container } from '@/components/elements/container'
 import { Eyebrow } from '@/components/elements/eyebrow'
 import { Heading } from '@/components/elements/heading'
@@ -90,24 +92,36 @@ export default function PropertyPartnersPage() {
     <>
       {/* Hero */}
       <section className="py-20 sm:py-28">
-        <Container className="flex max-w-4xl flex-col items-start gap-6">
-          <Eyebrow>Property partners</Eyebrow>
-          <Heading>Turn problem property into lasting value.</Heading>
-          <Text size="lg" className="max-w-2xl text-pretty">
-            <p>
-              Have a property that’s become a burden? We take on nuisance and problem housing — and donations, with or
-              without negative equity. We rehabilitate it, add solar and gray-water reuse, hold the deed, and cover every
-              expense. You keep a 10% stake, paid when it sells.
-            </p>
-          </Text>
-          <div className="mt-2 flex flex-wrap items-center gap-3">
-            <ButtonLink href="/partners/enroll" size="lg">
-              Enroll now
-            </ButtonLink>
-            <PlainButtonLink href="#how-it-works" size="lg">
-              See how it works <ArrowNarrowRightIcon />
-            </PlainButtonLink>
+        {/* Split hero like the home page: copy left, photo right, stacked on phones. */}
+        <Container className="grid items-center gap-12 lg:grid-cols-2">
+          <div className="flex flex-col items-start gap-6">
+            <Eyebrow>Property partners</Eyebrow>
+            <Heading>Turn problem property into lasting value.</Heading>
+            <Text size="lg" className="max-w-2xl text-pretty">
+              <p>
+                Have a property that’s become a burden? We take on nuisance and problem housing — and donations, with or
+                without negative equity. We rehabilitate it, add solar and gray-water reuse, hold the deed, and cover
+                every expense. You keep a 10% stake, paid when it sells.
+              </p>
+            </Text>
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <ButtonLink href="/partners/enroll" size="lg">
+                Enroll now
+              </ButtonLink>
+              <PlainButtonLink href="#how-it-works" size="lg">
+                See how it works <ArrowNarrowRightIcon />
+              </PlainButtonLink>
+            </div>
           </div>
+          {/* Above the fold (LCP) → preload (Next 16's replacement for `priority`). */}
+          <Image
+            src={propertyPartners}
+            alt="A property owner shakes hands with the community redevelopment team outside a renovated building."
+            preload
+            placeholder="blur"
+            sizes="(min-width: 1024px) 50vw, 100vw"
+            className="h-auto w-full rounded-3xl object-cover shadow-lg"
+          />
         </Container>
       </section>
 
