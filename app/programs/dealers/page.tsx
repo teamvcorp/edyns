@@ -106,14 +106,20 @@ export default function DealerPartnersPage() {
             </div>
           </div>
           {/* Above the fold (LCP) → preload (Next 16's replacement for `priority`). */}
-          <Image
-            src={dealerShowroom}
-            alt="Families talk with dealership staff in a bright showroom beside a community impact partnership desk."
-            preload
-            placeholder="blur"
-            sizes="(min-width: 1024px) 50vw, 100vw"
-            className="h-auto w-full rounded-3xl object-cover shadow-lg"
-          />
+          {/* figcaption: the photo shows real vehicle brands — state there is no implied partnership. */}
+          <figure className="flex flex-col gap-2">
+            <Image
+              src={dealerShowroom}
+              alt="Families talk with dealership staff in a bright showroom beside a community impact partnership desk."
+              preload
+              placeholder="blur"
+              sizes="(min-width: 1024px) 50vw, 100vw"
+              className="h-auto w-full rounded-3xl object-cover shadow-lg"
+            />
+            <figcaption className="text-xs text-olive-600 dark:text-olive-500">
+              Illustrative image. Vehicle brands shown do not imply a partnership or endorsement.
+            </figcaption>
+          </figure>
         </Container>
       </section>
 
