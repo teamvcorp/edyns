@@ -2,6 +2,7 @@ import Image, { type StaticImageData } from 'next/image'
 import heroCommunity from '@/public/images/hero-community.jpg'
 import equalityCommunity from '@/public/images/equality-community.jpg'
 import successStory from '@/public/images/success-story.jpg'
+import ecosystem from '@/public/images/ecosystem.jpg'
 import { Container } from '@/components/elements/container'
 import { Eyebrow } from '@/components/elements/eyebrow'
 import { Heading } from '@/components/elements/heading'
@@ -116,6 +117,15 @@ export default function Page() {
               <p>Every program edynsgate runs is designed to reinforce the other three.</p>
             </Text>
           </div>
+          {/* Wide banner of the whole community (solar, wind, homes, school, trails) to show
+              the four pillars as one system. Cropped to 2:1; lazy-loaded below the fold. */}
+          <Image
+            src={ecosystem}
+            alt="Aerial view of a connected community: solar-roofed homes, a solar carport, wind turbines, a school with a sports field, and walking trails through native gardens."
+            placeholder="blur"
+            sizes="(min-width: 1280px) 1216px, 100vw"
+            className="aspect-2/1 w-full rounded-3xl object-cover"
+          />
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {pillars.map(({ icon: Icon, title, body, image }) => (
               <Card key={title} className="flex flex-col gap-4">
