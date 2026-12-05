@@ -1,4 +1,6 @@
 import type { Metadata } from 'next'
+import Image from 'next/image'
+import effortExchange from '@/public/images/effort-exchange.jpg'
 import { Container } from '@/components/elements/container'
 import { Eyebrow } from '@/components/elements/eyebrow'
 import { Heading } from '@/components/elements/heading'
@@ -67,24 +69,36 @@ export default function TenantsProgramPage() {
     <>
       {/* Hero */}
       <section className="py-20 sm:py-28">
-        <Container className="flex max-w-4xl flex-col items-start gap-6">
-          <Eyebrow>Tenants · The Effort Exchange</Eyebrow>
-          <Heading>Your effort is your rent.</Heading>
-          <Text size="lg" className="max-w-2xl text-pretty">
-            <p>
-              The Effort Exchange is simple: work a minimum of 35 hours a week and your rent and utilities are fully
-              covered. No bills, no surprises — just a stable home and peace of mind. Anything beyond what’s needed goes
-              into a savings account for repairs and upgrades.
-            </p>
-          </Text>
-          <div className="mt-2 flex flex-wrap items-center gap-3">
-            <ButtonLink href="/tenants/enroll" size="lg">
-              Apply now
-            </ButtonLink>
-            <PlainButtonLink href="#how-it-works" size="lg">
-              See how it works <ArrowNarrowRightIcon />
-            </PlainButtonLink>
+        {/* Split hero like the home page: copy left, photo right, stacked on phones. */}
+        <Container className="grid items-center gap-12 lg:grid-cols-2">
+          <div className="flex flex-col items-start gap-6">
+            <Eyebrow>Tenants · The Effort Exchange</Eyebrow>
+            <Heading>Your effort is your rent.</Heading>
+            <Text size="lg" className="max-w-2xl text-pretty">
+              <p>
+                The Effort Exchange is simple: work a minimum of 35 hours a week and your rent and utilities are fully
+                covered. No bills, no surprises — just a stable home and peace of mind. Anything beyond what’s needed
+                goes into a savings account for repairs and upgrades.
+              </p>
+            </Text>
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <ButtonLink href="/tenants/enroll" size="lg">
+                Apply now
+              </ButtonLink>
+              <PlainButtonLink href="#how-it-works" size="lg">
+                See how it works <ArrowNarrowRightIcon />
+              </PlainButtonLink>
+            </div>
           </div>
+          {/* Above the fold (LCP) → preload (Next 16's replacement for `priority`). */}
+          <Image
+            src={effortExchange}
+            alt="Neighbors working together on a community project: planting garden beds, painting panels, and building benches."
+            preload
+            placeholder="blur"
+            sizes="(min-width: 1024px) 50vw, 100vw"
+            className="h-auto w-full rounded-3xl object-cover shadow-lg"
+          />
         </Container>
       </section>
 
@@ -189,8 +203,8 @@ export default function TenantsProgramPage() {
             </div>
             <Text className="max-w-2xl text-sm/6">
               <p>
-                During sign-up, we’ll verify your identity, income, and payments through Plaid and Stripe. This keeps the
-                Effort Exchange fair for everyone. All profit stays with the nonprofit and remains accessible to you
+                During sign-up, we’ll verify your identity, income, and payments through Plaid and Stripe. This keeps
+                the Effort Exchange fair for everyone. All profit stays with the nonprofit and remains accessible to you
                 while you’re in the program, under our rules and regulations.
               </p>
             </Text>
