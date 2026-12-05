@@ -1,4 +1,6 @@
 import type { Metadata } from 'next'
+import Image from 'next/image'
+import dealerShowroom from '@/public/images/dealer-showroom.jpg'
 import { Container } from '@/components/elements/container'
 import { Eyebrow } from '@/components/elements/eyebrow'
 import { Heading } from '@/components/elements/heading'
@@ -82,24 +84,36 @@ export default function DealerPartnersPage() {
   return (
     <>
       <section className="py-20 sm:py-28">
-        <Container className="flex max-w-4xl flex-col items-start gap-6">
-          <Eyebrow>Dealer partners</Eyebrow>
-          <Heading>Put your cars to work for your community.</Heading>
-          <Text size="lg" className="max-w-2xl text-pretty">
-            <p>
-              The edynsgate Car Program provides reliable cars — insurance included — to working people who need them.
-              Dealers make it possible: donate vehicles to our nonprofit partner, or sell them to the program at a
-              discount.
-            </p>
-          </Text>
-          <div className="mt-2 flex flex-wrap items-center gap-3">
-            <ButtonLink href="/partners/enroll?type=dealer" size="lg">
-              Become a dealer partner
-            </ButtonLink>
-            <PlainButtonLink href="#how-it-works" size="lg">
-              See how it works <ArrowNarrowRightIcon />
-            </PlainButtonLink>
+        {/* Split hero like the other program pages: copy left, photo right, stacked on phones. */}
+        <Container className="grid items-center gap-12 lg:grid-cols-2">
+          <div className="flex flex-col items-start gap-6">
+            <Eyebrow>Dealer partners</Eyebrow>
+            <Heading>Put your cars to work for your community.</Heading>
+            <Text size="lg" className="max-w-2xl text-pretty">
+              <p>
+                The edynsgate Car Program provides reliable cars — insurance included — to working people who need them.
+                Dealers make it possible: donate vehicles to our nonprofit partner, or sell them to the program at a
+                discount.
+              </p>
+            </Text>
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <ButtonLink href="/partners/enroll?type=dealer" size="lg">
+                Become a dealer partner
+              </ButtonLink>
+              <PlainButtonLink href="#how-it-works" size="lg">
+                See how it works <ArrowNarrowRightIcon />
+              </PlainButtonLink>
+            </div>
           </div>
+          {/* Above the fold (LCP) → preload (Next 16's replacement for `priority`). */}
+          <Image
+            src={dealerShowroom}
+            alt="Families talk with dealership staff in a bright showroom beside a community impact partnership desk."
+            preload
+            placeholder="blur"
+            sizes="(min-width: 1024px) 50vw, 100vw"
+            className="h-auto w-full rounded-3xl object-cover shadow-lg"
+          />
         </Container>
       </section>
 

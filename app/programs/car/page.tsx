@@ -1,4 +1,6 @@
 import type { Metadata } from 'next'
+import Image from 'next/image'
+import carProgramFamily from '@/public/images/car-program-family.jpg'
 import { Container } from '@/components/elements/container'
 import { Eyebrow } from '@/components/elements/eyebrow'
 import { Heading } from '@/components/elements/heading'
@@ -62,23 +64,35 @@ export default function CarProgramPage() {
   return (
     <>
       <section className="py-20 sm:py-28">
-        <Container className="flex max-w-4xl flex-col items-start gap-6">
-          <Eyebrow>Car Program</Eyebrow>
-          <Heading>Reliable wheels, insurance included.</Heading>
-          <Text size="lg" className="max-w-2xl text-pretty">
-            <p>
-              Getting to work shouldn’t depend on a loan or a credit score. Pay {carPct}% of your pay, and after{' '}
-              {CAR_TRUST_MONTHS} months of payments we provide a program car and pay its insurance.
-            </p>
-          </Text>
-          <div className="mt-2 flex flex-wrap items-center gap-3">
-            <ButtonLink href="/tenants/enroll?program=car_only" size="lg">
-              Join the Car Program
-            </ButtonLink>
-            <PlainButtonLink href="/cars" size="lg">
-              Browse cars <ArrowNarrowRightIcon />
-            </PlainButtonLink>
+        {/* Split hero like the other program pages: copy left, photo right, stacked on phones. */}
+        <Container className="grid items-center gap-12 lg:grid-cols-2">
+          <div className="flex flex-col items-start gap-6">
+            <Eyebrow>Car Program</Eyebrow>
+            <Heading>Reliable wheels, insurance included.</Heading>
+            <Text size="lg" className="max-w-2xl text-pretty">
+              <p>
+                Getting to work shouldn’t depend on a loan or a credit score. Pay {carPct}% of your pay, and after{' '}
+                {CAR_TRUST_MONTHS} months of payments we provide a program car and pay its insurance.
+              </p>
+            </Text>
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <ButtonLink href="/tenants/enroll?program=car_only" size="lg">
+                Join the Car Program
+              </ButtonLink>
+              <PlainButtonLink href="/cars" size="lg">
+                Browse cars <ArrowNarrowRightIcon />
+              </PlainButtonLink>
+            </div>
           </div>
+          {/* Above the fold (LCP) → preload (Next 16's replacement for `priority`). */}
+          <Image
+            src={carProgramFamily}
+            alt="A parent in work clothes smiles as two children in school uniforms climb out of the family car outside their apartment."
+            preload
+            placeholder="blur"
+            sizes="(min-width: 1024px) 50vw, 100vw"
+            className="h-auto w-full rounded-3xl object-cover shadow-lg"
+          />
         </Container>
       </section>
 
