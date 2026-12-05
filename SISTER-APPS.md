@@ -16,7 +16,7 @@ Parent hub: **VA Corp** — https://www.thevacorp.com
 |---|---|---|
 | Edynsgate | Housing | https://www.edynsgate.com |
 | Homeschool+ | Education | https://homeschool-plus.com |
-| RallyUp | Healthcare & debt relief | https://rallyup.us |
+| RallyUp | Debt relief | https://rallyup.us |
 | Yotae | Family coaching | https://yotae.life |
 | Spirit of Santa | Positive Behavior | https://spiritofsanta.com |
 
@@ -36,7 +36,7 @@ Framework-agnostic — a "Sister programs" group. React/Next example:
     { href: 'https://www.thevacorp.com', label: 'VA Corp — Parent network', external: true },
     { href: 'https://www.edynsgate.com', label: 'Edynsgate — Housing', external: true },
     { href: 'https://homeschool-plus.com', label: 'Homeschool+ — Education', external: true },
-    { href: 'https://rallyup.us', label: 'RallyUp — Healthcare & debt relief', external: true },
+    { href: 'https://rallyup.us', label: 'RallyUp — Debt relief', external: true },
     { href: 'https://yotae.life', label: 'Yotae — Family coaching', external: true },
     { href: 'https://spiritofsanta.com', label: 'Spirit of Santa — Positive Behavior', external: true },
     // ...remove your own app from this list
@@ -51,7 +51,7 @@ Plain HTML equivalent:
   <a href="https://www.thevacorp.com">VA Corp — Parent network</a>
   <a href="https://www.edynsgate.com">Edynsgate — Housing</a>
   <a href="https://homeschool-plus.com">Homeschool+ — Education</a>
-  <a href="https://rallyup.us">RallyUp — Healthcare & debt relief</a>
+  <a href="https://rallyup.us">RallyUp — Debt relief</a>
   <a href="https://yotae.life">Yotae — Family coaching</a>
   <a href="https://spiritofsanta.com">Spirit of Santa — Positive Behavior</a>
 </nav>

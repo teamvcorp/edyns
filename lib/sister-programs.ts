@@ -34,7 +34,7 @@ export const SISTER_PROGRAMS: readonly SisterProgram[] = [
   {
     id: 'rallyup',
     name: 'RallyUp',
-    category: 'Healthcare & debt relief',
+    category: 'Debt relief',
     href: 'https://rallyup.us',
     description: 'Rounds up everyday card purchases and puts the spare change toward paying down your own debts.',
   },

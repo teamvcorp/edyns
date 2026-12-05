@@ -55,7 +55,7 @@ export function Footer() {
             >
               VA Corp
             </Link>{' '}
-            program — advancing equality &amp; sustainability in housing, education, and healthcare.
+            program — advancing equality &amp; sustainability in housing, education, and debt relief.
           </p>
         </div>
         <div className="grid grid-cols-2 gap-10 sm:grid-cols-3">
