@@ -35,6 +35,16 @@ function getClientPromise(): Promise<MongoClient> {
   return global._mongoClientPromise
 }
 
+/**
+ * The driver stores `undefined` fields as `null` (default ignoreUndefined: false).
+ * Mappers for optional-field docs (cars, car offers) run their top-level fields
+ * through this so callers see one shape: a missing optional is `undefined`,
+ * never `null` (e.g. `car.mileage !== undefined` checks stay correct).
+ */
+export function withoutNulls<T extends object>(obj: T): T {
+  return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== null)) as T
+}
+
 export async function getDb(): Promise<Db> {
   const client = await getClientPromise()
   return client.db(dbName)

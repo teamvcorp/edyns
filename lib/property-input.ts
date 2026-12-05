@@ -18,12 +18,32 @@ import { logWarn } from './log'
  */
 
 const BASE_FIELDS = [
-  'line1', 'line2', 'city', 'state', 'postalCode', 'country',
-  'bedrooms', 'bathrooms', 'squareFeet', 'lotSize', 'lat', 'lng',
-  'assessedValue', 'askingPrice', 'thumbnailUrl', 'galleryUrls',
+  'line1',
+  'line2',
+  'city',
+  'state',
+  'postalCode',
+  'country',
+  'bedrooms',
+  'bathrooms',
+  'squareFeet',
+  'lotSize',
+  'lat',
+  'lng',
+  'assessedValue',
+  'askingPrice',
+  'thumbnailUrl',
+  'galleryUrls',
 ] as const
 
-const ADMIN_FIELDS = ['status', 'equityGenerated', 'tier', 'incomeRequirement', 'equitySharePercent', 'monthlyRent'] as const
+const ADMIN_FIELDS = [
+  'status',
+  'equityGenerated',
+  'tier',
+  'incomeRequirement',
+  'equitySharePercent',
+  'monthlyRent',
+] as const
 
 const STATUSES: PropertyStatus[] = ['pending', 'approved', 'rejected']
 
@@ -38,6 +58,22 @@ export function isBlobImageUrl(u: unknown): u is string {
   } catch {
     logWarn('upload-url', 'rejected malformed URL')
     return false
+  }
+}
+
+/**
+ * Parse a JSON array of image URLs posted by an ImageUploader form (hidden input),
+ * keeping ONLY our own Blob-store URLs. Malformed JSON → empty list. Shared by the
+ * property, car and car-offer forms so image validation can't drift.
+ */
+export function parseBlobUrlList(json: string, max = 20): string[] {
+  if (!json) return []
+  try {
+    const parsed: unknown = JSON.parse(json)
+    return Array.isArray(parsed) ? parsed.filter(isBlobImageUrl).slice(0, max) : []
+  } catch {
+    logWarn('upload-url', 'malformed image list JSON')
+    return []
   }
 }
 
@@ -97,16 +133,7 @@ export function parsePropertyForm(formData: FormData, opts: { admin?: boolean } 
 
   // Images: only our own Blob store is accepted (drops anything else).
   const thumbnailUrl = isBlobImageUrl(values.thumbnailUrl) ? values.thumbnailUrl : undefined
-  let galleryUrls: string[] = []
-  if (values.galleryUrls) {
-    try {
-      const parsed = JSON.parse(values.galleryUrls)
-      if (Array.isArray(parsed)) galleryUrls = parsed.filter(isBlobImageUrl)
-    } catch {
-      logWarn('property-input', 'malformed gallery JSON')
-      /* ignore malformed */
-    }
-  }
+  const galleryUrls = parseBlobUrlList(values.galleryUrls, 50)
 
   // Admin-only fields
   let admin: AdminPropertyFields | undefined

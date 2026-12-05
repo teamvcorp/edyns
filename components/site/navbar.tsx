@@ -8,6 +8,7 @@ import { MobileMenu } from './mobile-menu'
 
 const navLinks = [
   { href: '/properties', label: 'Browse homes' },
+  { href: '/cars', label: 'Browse cars' },
   { href: '/#pillars', label: 'What we do' },
   { href: '/#audiences', label: 'Who we serve' },
 ]

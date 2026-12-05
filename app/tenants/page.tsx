@@ -10,6 +10,9 @@ import { balancesFor } from '@/lib/program-ledger'
 import { rentFunds } from '@/lib/shortfall'
 import { affordablePropertiesFor } from '@/lib/affordable-homes'
 import { getActiveCar } from '@/lib/car-assignments'
+import { getCar, toPublicCar, carTitle } from '@/lib/cars'
+import { getPendingCarRequest } from '@/lib/car-requests'
+import { withdrawCarRequestAction } from '@/app/actions/cars'
 import { PublicPropertyCard } from '@/components/properties/public-property-card'
 import { tierLabel } from '@/lib/tiers'
 import { formatAddress, formatCurrency, formatCents } from '@/lib/format'
@@ -84,6 +87,10 @@ export default async function TenantPortalPage({
   const activeCar = def.carRate > 0 && tenant.status === 'approved' ? await getActiveCar(tenant.id) : null
   const carEligibleDate = funds ? carEligibleOn(funds.firstCarPaymentAt) : null
   const carTrusted = funds ? carTrustComplete(funds.firstCarPaymentAt) : false
+  // "Request this car" (lib/car-requests.ts) — only relevant before a car is assigned.
+  const carRequest = def.carRate > 0 && tenant.status === 'approved' && !activeCar ? await getPendingCarRequest(tenant.id) : null
+  const requestedCarRaw = carRequest ? await getCar(carRequest.carId) : null
+  const requestedCar = requestedCarRaw?.status === 'available' ? toPublicCar(requestedCarRaw) : null
   // Available rent funds (outside-landlord): reserve beyond this month + upgrade readiness.
   const rentReserve = funds && def.outsideLandlord ? await rentFunds(tenant) : null
   // Per-paycheck collection (feature-flagged; lib/paychecks.ts).
@@ -376,7 +383,28 @@ export default async function TenantPortalPage({
                     : `You’re on track: your trust period ends ${carEligibleDate.toLocaleDateString()}.`
                   : 'Your trust period starts with your first car program payment.'}
               </p>
+              {carRequest ? (
+                <p>
+                  You’ve requested{' '}
+                  {requestedCar ? (
+                    <Link href={`/cars/${requestedCar.id}`}>{carTitle(requestedCar)}</Link>
+                  ) : (
+                    'a car that’s no longer listed — withdraw and pick another'
+                  )}
+                  .
+                </p>
+              ) : (
+                <p>
+                  <Link href="/cars">Browse program cars</Link> and request the one you’d like.
+                </p>
+              )}
             </Text>
+          )}
+          {!activeCar && carRequest && (
+            <form action={withdrawCarRequestAction}>
+              <input type="hidden" name="requestId" value={carRequest.id} />
+              <SoftButton type="submit">Withdraw request</SoftButton>
+            </form>
           )}
         </Card>
       )}

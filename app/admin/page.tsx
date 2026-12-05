@@ -6,6 +6,9 @@ import { listAllRequests } from '@/lib/moveins'
 import { listAllPayoutRequests } from '@/lib/payouts'
 import { listAllInvoices } from '@/lib/invoices'
 import { countActiveRepairs } from '@/lib/repairs'
+import { countCarsByStatus } from '@/lib/cars'
+import { countPendingCarRequests } from '@/lib/car-requests'
+import { countPendingCarOffers } from '@/lib/car-offers'
 import { PortalShell } from '@/components/site/portal-shell'
 import { Card } from '@/components/elements/card'
 import { Text } from '@/components/elements/text'
@@ -16,13 +19,16 @@ export const metadata: Metadata = { title: 'Admin' }
 
 export default async function AdminPage() {
   await requireRole('admin', '/admin/login')
-  const [properties, tenants, requests, payouts, invoices, activeRepairs] = await Promise.all([
+  const [properties, tenants, requests, payouts, invoices, activeRepairs, carCounts, carRequests, carOffers] = await Promise.all([
     listAllProperties(),
     listTenants(),
     listAllRequests(),
     listAllPayoutRequests(),
     listAllInvoices(),
     countActiveRepairs(),
+    countCarsByStatus(),
+    countPendingCarRequests(),
+    countPendingCarOffers(),
   ])
   const pending = properties.filter((p) => p.status === 'pending').length
   const pendingTenants = tenants.filter((t) => t.status === 'pending').length
@@ -66,6 +72,21 @@ export default async function AdminPage() {
             </Text>
           </div>
           <ButtonLink href="/admin/tenants">Review applications</ButtonLink>
+        </div>
+      </Card>
+
+      <Card className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col">
+            <h3 className="text-lg font-semibold text-olive-950 dark:text-white">Cars</h3>
+            <Text className="text-sm/6">
+              <p>
+                {carCounts.available} available · {carCounts.assigned} assigned · {carRequests} car request
+                {carRequests === 1 ? '' : 's'} · {carOffers} new dealer offer{carOffers === 1 ? '' : 's'}.
+              </p>
+            </Text>
+          </div>
+          <ButtonLink href="/admin/cars">Manage cars</ButtonLink>
         </div>
       </Card>
 

@@ -54,15 +54,48 @@ type PartnerAction = (prev: EnrollState, formData: FormData) => Promise<EnrollSt
 export function EnrollForm({
   action = enrollPartner,
   mode = 'self',
+  defaultType = 'property',
 }: {
   action?: PartnerAction
   mode?: 'self' | 'admin'
+  /** Preselected partner kind (e.g. /partners/enroll?type=dealer). The server re-validates it. */
+  defaultType?: 'property' | 'dealer'
 }) {
   const [state, formAction, pending] = useActionState(action, undefined)
   const admin = mode === 'admin'
+  const chosenType = state?.values?.partnerType ?? defaultType
 
   return (
     <form action={formAction} className="flex flex-col gap-8">
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-2 text-sm font-semibold text-olive-700 dark:text-olive-400">Partner type</legend>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {(
+            [
+              { value: 'property', label: 'Property owner', hint: 'Hand off a property and keep 10% equity.' },
+              { value: 'dealer', label: 'Car dealer', hint: 'Donate or sell cars to the Car Program.' },
+            ] as const
+          ).map((t) => (
+            <label
+              key={t.value}
+              className="flex cursor-pointer items-start gap-3 rounded-xl p-4 text-sm ring-1 ring-olive-950/10 has-checked:ring-2 has-checked:ring-olive-950 dark:ring-white/10 dark:has-checked:ring-white"
+            >
+              <input
+                type="radio"
+                name="partnerType"
+                value={t.value}
+                defaultChecked={chosenType === t.value}
+                className="mt-1"
+              />
+              <span className="flex flex-col">
+                <span className="font-semibold text-olive-950 dark:text-white">{t.label}</span>
+                <span className="text-olive-600 dark:text-olive-500">{t.hint}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
       <fieldset className="flex flex-col gap-4">
         <legend className="mb-2 text-sm font-semibold text-olive-700 dark:text-olive-400">Account</legend>
         <Field label="Full name" name="name" state={state} autoComplete="name" placeholder="Jordan Rivera" />
@@ -89,7 +122,13 @@ export function EnrollForm({
 
       <fieldset className="flex flex-col gap-4">
         <legend className="mb-2 text-sm font-semibold text-olive-700 dark:text-olive-400">Billing address</legend>
-        <Field label="Street address" name="line1" state={state} autoComplete="address-line1" placeholder="123 Main St" />
+        <Field
+          label="Street address"
+          name="line1"
+          state={state}
+          autoComplete="address-line1"
+          placeholder="123 Main St"
+        />
         <Field
           label="Apartment, suite, etc."
           name="line2"

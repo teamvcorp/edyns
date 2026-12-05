@@ -27,6 +27,8 @@ import { LandlordPaymentForm, LedgerAdjustmentForm } from '@/components/admin/pr
 import { balancesFor, listLedger } from '@/lib/program-ledger'
 import { rentFunds } from '@/lib/shortfall'
 import { listCarAssignments } from '@/lib/car-assignments'
+import { listAvailableCars, carTitle } from '@/lib/cars'
+import { getPendingCarRequest } from '@/lib/car-requests'
 import { AssignCarForm, ReturnCarForm } from '@/components/admin/car-assignment-forms'
 import { randomUUID } from 'node:crypto'
 import {
@@ -175,6 +177,9 @@ export default async function AdminTenantReviewPage({
     ? await Promise.all([balancesFor(t.id), listLedger(t.id, 25), listCarAssignments(t.id)])
     : [null, [], []]
   const activeCar = cars.find((c) => c.status === 'active')
+  // Catalog cars to assign + the tenant's "Request this car" (lib/cars.ts, lib/car-requests.ts).
+  const wantsCar = PROGRAMS[program].carRate > 0 && !activeCar
+  const [availableCars, carRequest] = wantsCar ? await Promise.all([listAvailableCars(), getPendingCarRequest(t.id)]) : [[], null]
   // Car trust period: CAR_TRUST_MONTHS from the first car payment (lib/programs.ts).
   const carEligibleDate = funds ? carEligibleOn(funds.firstCarPaymentAt) : null
   const carTrusted = funds ? carTrustComplete(funds.firstCarPaymentAt) : false
@@ -1145,7 +1150,24 @@ export default async function AdminTenantReviewPage({
                             carEligibleDate ? ` (${carEligibleDate.toLocaleDateString()})` : ''
                           }. You can provide one early if you trust the tenant.`}
                     </p>
-                    <AssignCarForm tenantId={t.id} trusted={carTrusted} />
+                    {carRequest && (
+                      <p className="text-sm text-olive-950 dark:text-white">
+                        Requested:{' '}
+                        <strong>
+                          {(() => {
+                            const c = availableCars.find((x) => x.id === carRequest.carId)
+                            return c ? carTitle(c) : 'a car that is no longer available'
+                          })()}
+                        </strong>{' '}
+                        ({carRequest.createdAt.toLocaleDateString()}) — preselected below.
+                      </p>
+                    )}
+                    <AssignCarForm
+                      tenantId={t.id}
+                      trusted={carTrusted}
+                      cars={availableCars.map((c) => ({ id: c.id, label: [carTitle(c), c.color, c.plate ? `plate ${c.plate}` : null].filter(Boolean).join(' · ') }))}
+                      requestedCarId={carRequest?.carId}
+                    />
                   </>
                 )}
                 {cars.filter((c) => c.status === 'returned').length > 0 && (

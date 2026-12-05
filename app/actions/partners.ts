@@ -2,7 +2,7 @@
 
 import { redirect } from 'next/navigation'
 import { createSession } from '@/lib/session'
-import { isEmailTaken, registerPartner } from '@/lib/users'
+import { isEmailTaken, registerPartner, isPartnerType } from '@/lib/users'
 import { rateLimit, getClientIp } from '@/lib/ratelimit'
 import { logError } from '@/lib/log'
 
@@ -32,6 +32,7 @@ const echoFields = [
   'postalCode',
   'country',
   'taxId',
+  'partnerType',
 ] as const
 
 export async function enrollPartner(_prev: EnrollState, formData: FormData): Promise<EnrollState> {
@@ -59,6 +60,8 @@ export async function enrollPartner(_prev: EnrollState, formData: FormData): Pro
   if (!values.postalCode) errors.postalCode = 'Enter the postal code.'
   if (!values.country) errors.country = 'Enter the country.'
   if (!values.taxId) errors.taxId = 'Enter the tax ID (EIN or SSN).'
+  // Missing/unknown → property (the original partner kind); never trust the client value blindly.
+  const partnerType = isPartnerType(values.partnerType) ? values.partnerType : 'property'
 
   if (Object.keys(errors).length > 0) {
     return { errors, values }
@@ -84,6 +87,7 @@ export async function enrollPartner(_prev: EnrollState, formData: FormData): Pro
         country: values.country,
       },
       taxId: values.taxId,
+      partnerType,
     })
   } catch (err) {
     logError('partners/enroll', err)

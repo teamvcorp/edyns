@@ -49,7 +49,21 @@ export interface UserDoc {
    * every other device. Missing = 0 (accounts created before this field).
    */
   sessionVersion?: number
+  /**
+   * Partner kind: 'property' (home owners — properties + equity) or 'dealer'
+   * (car dealers — donate/sell cars to the car program, lib/car-offers.ts).
+   * Missing = 'property' (accounts created before dealers existed).
+   * NOT in the session cookie — gate dealer features with findPartnerById.
+   */
+  partnerType?: PartnerType
   createdAt: Date
+}
+
+export const PARTNER_TYPES = ['property', 'dealer'] as const
+export type PartnerType = (typeof PARTNER_TYPES)[number]
+
+export function isPartnerType(v: unknown): v is PartnerType {
+  return typeof v === 'string' && (PARTNER_TYPES as readonly string[]).includes(v)
 }
 
 export type PayoutFrequency = 'manual' | 'daily' | 'weekly' | 'monthly'
@@ -118,11 +132,13 @@ export type PartnerProfile = PublicUser & {
   taxIdLast4?: string
   stripeAccountId?: string
   payoutFrequency?: PayoutFrequency
+  partnerType: PartnerType
 }
 
 function toPartnerProfile(doc: UserDoc): PartnerProfile {
   return {
     ...toPublicUser(doc),
+    partnerType: doc.partnerType ?? 'property',
     phone: doc.phone,
     billingAddress: doc.billingAddress,
     taxIdLast4: doc.taxIdLast4,
@@ -174,7 +190,7 @@ export async function listPartners(): Promise<PartnerProfile[]> {
  */
 export async function updatePartner(
   id: string,
-  input: { name: string; email: string; phone: string; billingAddress: Address; taxId?: string },
+  input: { name: string; email: string; phone: string; billingAddress: Address; taxId?: string; partnerType?: PartnerType },
 ): Promise<{ ok: boolean; error?: string }> {
   if (!ObjectId.isValid(id)) return { ok: false, error: 'Invalid id.' }
   const col = await usersCollection()
@@ -189,6 +205,7 @@ export async function updatePartner(
     phone: input.phone.trim(),
     billingAddress: input.billingAddress,
   }
+  if (input.partnerType) set.partnerType = input.partnerType
   if (input.taxId && input.taxId.trim()) {
     const taxId = input.taxId.trim()
     set.taxIdEnc = encryptString(taxId)
@@ -299,6 +316,7 @@ export async function registerPartner(input: {
   password: string
   billingAddress: Address
   taxId: string
+  partnerType?: PartnerType
 }): Promise<PublicUser> {
   const col = await usersCollection()
   const passwordHash = await bcrypt.hash(input.password, 10)
@@ -309,6 +327,7 @@ export async function registerPartner(input: {
     name: input.name.trim(),
     passwordHash,
     role: 'partner',
+    partnerType: input.partnerType ?? 'property',
     phone: input.phone.trim(),
     billingAddress: input.billingAddress,
     taxIdEnc: encryptString(taxId),

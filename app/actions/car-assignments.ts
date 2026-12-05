@@ -6,6 +6,8 @@ import { getTenantById } from '@/lib/tenants'
 import { PROGRAMS, programOf, carEligibleOn, carTrustComplete, CAR_TRUST_MONTHS } from '@/lib/programs'
 import { balancesFor } from '@/lib/program-ledger'
 import { assignCar, getCarAssignment, returnCar } from '@/lib/car-assignments'
+import { getCar, carTitle, markCarAssigned, markCarAvailable } from '@/lib/cars'
+import { settleRequestOnAssign } from '@/lib/car-requests'
 import { sendCarAssignedEmail } from '@/lib/email'
 import { logError } from '@/lib/log'
 
@@ -21,25 +23,42 @@ export type CarFormState = { error?: string; ok?: string } | undefined
 const MAX_SHORT = 100
 const MAX_TEXT = 500
 
-const field = (fd: FormData, k: string, max: number) => String(fd.get(k) ?? '').trim().slice(0, max)
+const field = (fd: FormData, k: string, max: number) =>
+  String(fd.get(k) ?? '')
+    .trim()
+    .slice(0, max)
 
 function revalidateCar(tenantId: string) {
   revalidatePath(`/admin/tenants/${tenantId}`)
   revalidatePath('/tenants')
+  revalidatePath('/cars')
+  revalidatePath('/admin/cars')
 }
 
 export async function assignCarAction(_prev: CarFormState, fd: FormData): Promise<CarFormState> {
   await requireRole('admin', '/admin/login')
 
   const tenantId = String(fd.get('tenantId') ?? '')
-  const vehicle = field(fd, 'vehicle', 200)
-  const vin = field(fd, 'vin', MAX_SHORT)
-  const plate = field(fd, 'plate', MAX_SHORT)
+  const carId = field(fd, 'carId', 40) || undefined
+  let vehicle = field(fd, 'vehicle', 200)
+  let vin = field(fd, 'vin', MAX_SHORT)
+  let plate = field(fd, 'plate', MAX_SHORT)
   const insurance = field(fd, 'insurance', 200)
   const notes = field(fd, 'notes', MAX_TEXT)
   const early = fd.get('early') === 'on'
 
-  if (vehicle.length < 3) return { error: 'Describe the vehicle (year, make, model).' }
+  // Fleet car chosen → the catalog record supplies the description / VIN / plate
+  // (typed values still win, e.g. a new plate). Free text remains for off-catalog cars.
+  const fleetCar = carId ? await getCar(carId) : null
+  if (carId) {
+    if (!fleetCar) return { error: 'That car is no longer in the catalog.' }
+    if (fleetCar.status !== 'available') return { error: 'That car isn’t available — pick another or refresh.' }
+    vehicle ||= [carTitle(fleetCar), fleetCar.color].filter(Boolean).join(', ')
+    vin ||= fleetCar.vin ?? ''
+    plate ||= fleetCar.plate ?? ''
+  }
+
+  if (vehicle.length < 3) return { error: 'Pick a car from the catalog or describe the vehicle (year, make, model).' }
 
   const tenant = await getTenantById(tenantId)
   if (!tenant) return { error: 'Tenant not found.' }
@@ -58,8 +77,13 @@ export async function assignCarAction(_prev: CarFormState, fd: FormData): Promis
     }
   }
 
+  // Reserve the fleet car FIRST (atomic available → assigned) so two admins can't
+  // hand the same car out; release it again if the assignment itself fails.
+  if (carId && !(await markCarAssigned(carId))) return { error: 'Someone just assigned that car — pick another.' }
+
   const car = await assignCar({
     tenantId,
+    carId,
     vehicle,
     vin: vin || undefined,
     plate: plate || undefined,
@@ -67,7 +91,18 @@ export async function assignCarAction(_prev: CarFormState, fd: FormData): Promis
     notes: notes || undefined,
     early: !trusted,
   })
-  if (!car) return { error: 'This tenant already has an active car — mark it returned first.' }
+  if (!car) {
+    if (carId) await markCarAvailable(carId)
+    return { error: 'This tenant already has an active car — mark it returned first.' }
+  }
+
+  // Close the tenant's "Request this car" (fulfilled if it was this car). Best effort:
+  // the car is already assigned, so a failure here must not undo that.
+  try {
+    await settleRequestOnAssign(tenantId, carId)
+  } catch (err) {
+    logError('car-assignments/settle-request', err, { tenantId })
+  }
 
   let emailNote = ''
   try {
@@ -90,6 +125,8 @@ export async function returnCarAction(_prev: CarFormState, fd: FormData): Promis
   const car = await getCarAssignment(assignmentId)
   if (!car) return { error: 'Car assignment not found.' }
   if (!(await returnCar(assignmentId, reason))) return { error: 'This car is already marked returned.' }
+  // Fleet car goes back on the public catalog (admin can retire it instead from /admin/cars).
+  if (car.carId) await markCarAvailable(car.carId)
 
   revalidateCar(car.tenantId)
   return { ok: `${car.vehicle} marked returned.` }

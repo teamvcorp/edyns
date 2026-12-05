@@ -24,6 +24,8 @@ export type CarAssignmentStatus = 'active' | 'returned'
 interface CarAssignmentDoc {
   _id: ObjectId
   tenantId: ObjectId
+  /** Fleet car (lib/cars.ts) when assigned from the catalog; absent for older free-text assignments. */
+  carId?: ObjectId
   /** e.g. "2019 Honda Civic LX, silver" */
   vehicle: string
   vin?: string
@@ -39,7 +41,11 @@ interface CarAssignmentDoc {
   returnReason?: string
 }
 
-export type CarAssignment = Omit<CarAssignmentDoc, '_id' | 'tenantId'> & { id: string; tenantId: string }
+export type CarAssignment = Omit<CarAssignmentDoc, '_id' | 'tenantId' | 'carId'> & {
+  id: string
+  tenantId: string
+  carId?: string
+}
 
 let indexReady: Promise<unknown> | undefined
 
@@ -61,13 +67,14 @@ async function assignmentsCollection(): Promise<Collection<CarAssignmentDoc>> {
 }
 
 function toAssignment(doc: CarAssignmentDoc): CarAssignment {
-  const { _id, tenantId, ...rest } = doc
-  return { ...rest, id: _id.toString(), tenantId: tenantId.toString() }
+  const { _id, tenantId, carId, ...rest } = doc
+  return { ...rest, id: _id.toString(), tenantId: tenantId.toString(), carId: carId?.toString() }
 }
 
 /** Assign a car. Returns null when the tenant already has an active car. */
 export async function assignCar(input: {
   tenantId: string
+  carId?: string
   vehicle: string
   vin?: string
   plate?: string
@@ -76,10 +83,12 @@ export async function assignCar(input: {
   early: boolean
 }): Promise<CarAssignment | null> {
   if (!ObjectId.isValid(input.tenantId)) return null
+  if (input.carId !== undefined && !ObjectId.isValid(input.carId)) return null
   const col = await assignmentsCollection()
   const doc: CarAssignmentDoc = {
     _id: new ObjectId(),
     tenantId: new ObjectId(input.tenantId),
+    carId: input.carId ? new ObjectId(input.carId) : undefined,
     vehicle: input.vehicle,
     vin: input.vin,
     plate: input.plate,
@@ -116,7 +125,11 @@ export async function getActiveCar(tenantId: string): Promise<CarAssignment | nu
 export async function listCarAssignments(tenantId: string): Promise<CarAssignment[]> {
   if (!ObjectId.isValid(tenantId)) return []
   const col = await assignmentsCollection()
-  const docs = await col.find({ tenantId: new ObjectId(tenantId) }).sort({ assignedAt: -1 }).limit(20).toArray()
+  const docs = await col
+    .find({ tenantId: new ObjectId(tenantId) })
+    .sort({ assignedAt: -1 })
+    .limit(20)
+    .toArray()
   return docs.map(toAssignment)
 }
 

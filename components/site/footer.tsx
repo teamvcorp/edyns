@@ -14,6 +14,10 @@ const groups: FooterGroup[] = [
       { href: '/#audiences', label: 'Who we serve' },
       { href: '/partners/login', label: 'Property partners' },
       { href: '/tenants/login', label: 'Tenants' },
+      { href: '/properties', label: 'Browse homes' },
+      { href: '/cars', label: 'Browse cars' },
+      { href: '/programs/car', label: 'Car Program' },
+      { href: '/programs/dealers', label: 'Dealer partners' },
     ],
   },
   {

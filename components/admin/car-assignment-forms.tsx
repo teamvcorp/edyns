@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState } from 'react'
+import { useActionState, useState } from 'react'
 import { Button } from '@/components/elements/button'
 import { inputClass } from '@/components/elements/input'
 import { assignCarAction, returnCarAction, type CarFormState } from '@/app/actions/car-assignments'
@@ -23,15 +23,54 @@ function Status({ state }: { state: CarFormState }) {
   return null
 }
 
-/** Provide an edynsgate-owned car. The server enforces the trust period unless "early" is ticked. */
-export function AssignCarForm({ tenantId, trusted }: { tenantId: string; trusted: boolean }) {
+/**
+ * Provide a program-owned car. Pick it from the catalog (lib/cars.ts — the car is
+ * reserved atomically and hidden from Browse cars) or, for a car not in the
+ * catalog, describe it. The server enforces the trust period unless "early" is ticked.
+ */
+export function AssignCarForm({
+  tenantId,
+  trusted,
+  cars = [],
+  requestedCarId,
+}: {
+  tenantId: string
+  trusted: boolean
+  /** Available catalog cars. */
+  cars?: { id: string; label: string }[]
+  /** The tenant's pending "Request this car", preselected when still available. */
+  requestedCarId?: string
+}) {
   const [state, action, pending] = useActionState<CarFormState, FormData>(assignCarAction, undefined)
+  const initial = requestedCarId && cars.some((c) => c.id === requestedCarId) ? requestedCarId : ''
+  const [carId, setCarId] = useState(initial)
   return (
     <form action={action} className="flex flex-col gap-4">
       <input type="hidden" name="tenantId" value={tenantId} />
       <label className={labelClass}>
-        Vehicle
-        <input name="vehicle" required minLength={3} maxLength={200} placeholder="2019 Honda Civic LX, silver" className={inputClass} />
+        Catalog car
+        <select name="carId" value={carId} onChange={(e) => setCarId(e.target.value)} className={inputClass}>
+          <option value="">
+            {cars.length ? 'Not from the catalog — describe it below' : 'No available cars in the catalog'}
+          </option>
+          {cars.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.label}
+              {c.id === requestedCarId ? ' (requested)' : ''}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className={labelClass}>
+        {carId ? 'Vehicle description (optional — taken from the catalog)' : 'Vehicle'}
+        <input
+          name="vehicle"
+          required={!carId}
+          minLength={3}
+          maxLength={200}
+          placeholder="2019 Honda Civic LX, silver"
+          className={inputClass}
+        />
       </label>
       <div className="grid gap-4 sm:grid-cols-3">
         <label className={labelClass}>
@@ -73,7 +112,13 @@ export function ReturnCarForm({ assignmentId }: { assignmentId: string }) {
       <input type="hidden" name="assignmentId" value={assignmentId} />
       <label className={labelClass}>
         Reason for return
-        <input name="reason" required maxLength={500} placeholder="e.g. Stopped paying, left the program" className={inputClass} />
+        <input
+          name="reason"
+          required
+          maxLength={500}
+          placeholder="e.g. Stopped paying, left the program"
+          className={inputClass}
+        />
       </label>
       <Status state={state} />
       <Button type="submit" disabled={pending} className="w-fit disabled:opacity-60">

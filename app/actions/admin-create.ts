@@ -2,7 +2,7 @@
 
 import { redirect } from 'next/navigation'
 import { requireRole } from '@/lib/dal'
-import { createUser, isEmailTaken, registerPartner, findPartnerById } from '@/lib/users'
+import { createUser, isEmailTaken, registerPartner, findPartnerById, isPartnerType } from '@/lib/users'
 import { createPropertyAsAdmin } from '@/lib/properties'
 import { parsePropertyForm } from '@/lib/property-input'
 import { revalidatePath } from 'next/cache'
@@ -131,7 +131,7 @@ export async function createPartnerByAdmin(_prev: EnrollState, formData: FormDat
   await requireRole('admin', '/admin/login')
   const get = (k: string) => String(formData.get(k) ?? '').trim()
 
-  const echo = ['name', 'email', 'phone', 'line1', 'line2', 'city', 'state', 'postalCode', 'country', 'taxId']
+  const echo = ['name', 'email', 'phone', 'line1', 'line2', 'city', 'state', 'postalCode', 'country', 'taxId', 'partnerType']
   const values: Record<string, string> = {}
   for (const f of echo) values[f] = get(f)
   const password = String(formData.get('password') ?? '')
@@ -168,6 +168,7 @@ export async function createPartnerByAdmin(_prev: EnrollState, formData: FormDat
       country: values.country,
     },
     taxId: values.taxId,
+    partnerType: isPartnerType(values.partnerType) ? values.partnerType : 'property',
   })
 
   let emailed = true
