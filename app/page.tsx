@@ -1,6 +1,7 @@
 import Image, { type StaticImageData } from 'next/image'
 import heroCommunity from '@/public/images/hero-community.jpg'
 import equalityCommunity from '@/public/images/equality-community.jpg'
+import successStory from '@/public/images/success-story.jpg'
 import { Container } from '@/components/elements/container'
 import { Eyebrow } from '@/components/elements/eyebrow'
 import { Heading } from '@/components/elements/heading'
@@ -166,6 +167,14 @@ export default function Page() {
               </Link>
             </Card>
             <Card className="flex flex-col items-start gap-5">
+              {/* Lazy-loaded (below the fold); 2 columns on lg, full width below. */}
+              <Image
+                src={successStory}
+                alt="A smiling new tenant reaches for the keys to his home while family looks on from the doorway."
+                placeholder="blur"
+                sizes="(min-width: 1024px) 50vw, 100vw"
+                className="aspect-video w-full rounded-2xl object-cover object-top"
+              />
               <span className="inline-flex size-10 items-center justify-center rounded-full bg-olive-950/5 text-olive-950 dark:bg-white/10 dark:text-white">
                 <KeyIcon className="size-5" />
               </span>
