@@ -1,54 +1,59 @@
-import { Container } from '@/components/elements/container'
-import { Eyebrow } from '@/components/elements/eyebrow'
-import { Heading } from '@/components/elements/heading'
-import { Subheading } from '@/components/elements/subheading'
-import { Text } from '@/components/elements/text'
-import { Card } from '@/components/elements/card'
-import { ButtonLink, PlainButtonLink } from '@/components/elements/button'
-import { Link } from '@/components/elements/link'
-import { BuildingIcon } from '@/components/icons/building-icon'
-import { EducationCapIcon } from '@/components/icons/education-cap-icon'
-import { SunIcon } from '@/components/icons/sun-icon'
-import { HeartIcon } from '@/components/icons/heart-icon'
-import { KeyIcon } from '@/components/icons/key-icon'
-import { ArrowNarrowRightIcon } from '@/components/icons/arrow-narrow-right-icon'
-import { BanknotesIcon } from '@/components/icons/banknotes-icon'
-import { SparklesIcon } from '@/components/icons/sparkles-icon'
-import { SecretAdmin } from '@/components/site/secret-admin'
-import { SISTER_PROGRAMS, type SisterProgram } from '@/lib/sister-programs'
-import type { ComponentProps, ComponentType } from 'react'
+import Image from "next/image";
+import heroCommunity from "@/public/images/hero-community.jpg";
+import { Container } from "@/components/elements/container";
+import { Eyebrow } from "@/components/elements/eyebrow";
+import { Heading } from "@/components/elements/heading";
+import { Subheading } from "@/components/elements/subheading";
+import { Text } from "@/components/elements/text";
+import { Card } from "@/components/elements/card";
+import { ButtonLink, PlainButtonLink } from "@/components/elements/button";
+import { Link } from "@/components/elements/link";
+import { BuildingIcon } from "@/components/icons/building-icon";
+import { EducationCapIcon } from "@/components/icons/education-cap-icon";
+import { SunIcon } from "@/components/icons/sun-icon";
+import { HeartIcon } from "@/components/icons/heart-icon";
+import { KeyIcon } from "@/components/icons/key-icon";
+import { ArrowNarrowRightIcon } from "@/components/icons/arrow-narrow-right-icon";
+import { BanknotesIcon } from "@/components/icons/banknotes-icon";
+import { SparklesIcon } from "@/components/icons/sparkles-icon";
+import { SecretAdmin } from "@/components/site/secret-admin";
+import { SISTER_PROGRAMS, type SisterProgram } from "@/lib/sister-programs";
+import type { ComponentProps, ComponentType } from "react";
 
 // Card icon per sister program. Typed as a full Record so adding a program id in
 // lib/sister-programs.ts without an icon here is a compile error, not a blank card.
-const programIcons: Record<SisterProgram['id'], ComponentType<ComponentProps<'svg'>>> = {
-  'homeschool-plus': EducationCapIcon,
+const programIcons: Record<
+  SisterProgram["id"],
+  ComponentType<ComponentProps<"svg">>
+> = {
+  "homeschool-plus": EducationCapIcon,
   rallyup: BanknotesIcon,
   yotae: SunIcon, // calm (yoga) + energy (taekwondo)
-  'spirit-of-santa': SparklesIcon,
-}
+  "spirit-of-santa": SparklesIcon,
+};
 
 const pillars = [
   {
     icon: BuildingIcon,
-    title: 'Housing',
-    body: 'Stable, dignified homes managed in partnership with property owners who want their buildings to do more.',
+    title: "Housing",
+    body: "Stable, dignified homes managed in partnership with property owners who want their buildings to do more.",
   },
   {
     icon: EducationCapIcon,
-    title: 'Education',
-    body: 'Learning and skills woven into where people live, so opportunity is never more than a doorstep away.',
+    title: "Education",
+    body: "Learning and skills woven into where people live, so opportunity is never more than a doorstep away.",
   },
   {
     icon: SunIcon,
-    title: 'Sustainability',
-    body: 'Resource-efficient buildings and programs that lower costs for residents and footprint for the planet.',
+    title: "Sustainability",
+    body: "Resource-efficient buildings and programs that lower costs for residents and footprint for the planet.",
   },
   {
     icon: HeartIcon,
-    title: 'Equality',
-    body: 'Fair access by design — transparent terms and shared upside for every partner and every tenant.',
+    title: "Equality",
+    body: "Fair access by design — transparent terms and shared upside for every partner and every tenant.",
   },
-]
+];
 
 export default function Page() {
   return (
@@ -56,23 +61,41 @@ export default function Page() {
       <SecretAdmin />
       {/* Hero */}
       <section id="mission" className="py-20 sm:py-28">
-        <Container className="flex max-w-4xl flex-col items-start gap-6">
-          <Eyebrow>A life systems company</Eyebrow>
-          <Heading>Housing, education, and opportunity — built as one system.</Heading>
-          <Text size="lg" className="max-w-2xl text-pretty">
-            <p>
-              edynsgate connects property partners and tenants around a shared goal: homes that build stability,
-              learning, sustainability, and equality together — not one at the expense of another.
-            </p>
-          </Text>
-          <div className="mt-2 flex flex-wrap items-center gap-3">
-            <ButtonLink href="/partners/login" size="lg">
-              I’m a property partner
-            </ButtonLink>
-            <PlainButtonLink href="/tenants/login" size="lg">
-              I’m a tenant <ArrowNarrowRightIcon />
-            </PlainButtonLink>
+        {/* Split hero: copy left, photo right (stacks on phones). Kept side-by-side rather than
+            text-over-photo so the existing light/dark text colors stay readable. */}
+        <Container className="grid items-center gap-12 lg:grid-cols-2">
+          <div className="flex flex-col items-start gap-6">
+            <Eyebrow>A life systems company</Eyebrow>
+            <Heading>
+              Housing, education, and opportunity — built as one system.
+            </Heading>
+            <Text size="lg" className="max-w-2xl text-pretty">
+              <p>
+                edynsgate connects property partners and tenants around a shared
+                goal: homes that build stability, learning, sustainability, and
+                equality together — not one at the expense of another.
+              </p>
+            </Text>
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <ButtonLink href="/partners/login" size="lg">
+                I’m a property partner
+              </ButtonLink>
+              <PlainButtonLink href="/tenants/login" size="lg">
+                I’m a tenant <ArrowNarrowRightIcon />
+              </PlainButtonLink>
+            </div>
           </div>
+          {/* Static import → Next reads width/height (no layout shift) and makes a blur
+              placeholder. `preload` replaces the `priority` prop deprecated in Next 16;
+              this is the above-the-fold (LCP) image, so it should load first. */}
+          <Image
+            src={heroCommunity}
+            alt="A grandparent, parent, and child walk a garden path through a sunlit, solar-roofed housing community."
+            preload
+            placeholder="blur"
+            sizes="(min-width: 1024px) 50vw, 100vw"
+            className="h-auto w-full rounded-3xl object-cover shadow-lg"
+          />
         </Container>
       </section>
 
@@ -83,7 +106,10 @@ export default function Page() {
             <Eyebrow>What we do</Eyebrow>
             <Subheading>Four pillars, one connected platform.</Subheading>
             <Text className="text-pretty">
-              <p>Every program edynsgate runs is designed to reinforce the other three.</p>
+              <p>
+                Every program edynsgate runs is designed to reinforce the other
+                three.
+              </p>
             </Text>
           </div>
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
@@ -92,7 +118,9 @@ export default function Page() {
                 <span className="inline-flex size-10 items-center justify-center rounded-full bg-olive-950/5 text-olive-950 dark:bg-white/10 dark:text-white">
                   <Icon className="size-5" />
                 </span>
-                <h3 className="text-lg font-semibold text-olive-950 dark:text-white">{title}</h3>
+                <h3 className="text-lg font-semibold text-olive-950 dark:text-white">
+                  {title}
+                </h3>
                 <Text className="text-sm/6">
                   <p>{body}</p>
                 </Text>
@@ -114,11 +142,14 @@ export default function Page() {
               <span className="inline-flex size-10 items-center justify-center rounded-full bg-olive-950/5 text-olive-950 dark:bg-white/10 dark:text-white">
                 <BuildingIcon className="size-5" />
               </span>
-              <Subheading className="text-2xl/8 sm:text-3xl/9">Property partners</Subheading>
+              <Subheading className="text-2xl/8 sm:text-3xl/9">
+                Property partners
+              </Subheading>
               <Text className="text-pretty">
                 <p>
-                  Hand off problem property, keep 10% equity, and let us rehabilitate it with solar and gray-water reuse
-                  — at no cost to you.
+                  Hand off problem property, keep 10% equity, and let us
+                  rehabilitate it with solar and gray-water reuse — at no cost
+                  to you.
                 </p>
               </Text>
               <Link href="/programs/property-partners">
@@ -129,11 +160,14 @@ export default function Page() {
               <span className="inline-flex size-10 items-center justify-center rounded-full bg-olive-950/5 text-olive-950 dark:bg-white/10 dark:text-white">
                 <KeyIcon className="size-5" />
               </span>
-              <Subheading className="text-2xl/8 sm:text-3xl/9">Tenants</Subheading>
+              <Subheading className="text-2xl/8 sm:text-3xl/9">
+                Tenants
+              </Subheading>
               <Text className="text-pretty">
                 <p>
-                  The Effort Exchange: work 35 hours a week and your rent and utilities are fully covered. Renting
-                  elsewhere? We can pay your landlord and help you save for a car.
+                  The Effort Exchange: work 35 hours a week and your rent and
+                  utilities are fully covered. Renting elsewhere? We can pay
+                  your landlord and help you save for a car.
                 </p>
               </Text>
               <Link href="/programs/tenants">
@@ -151,20 +185,30 @@ export default function Page() {
             <Eyebrow>The VA Corp network</Eyebrow>
             <Subheading>Sister programs</Subheading>
             <Text className="text-pretty">
-              <p>edynsgate is one part of a larger system. These programs share the same mission.</p>
+              <p>
+                edynsgate is one part of a larger system. These programs share
+                the same mission.
+              </p>
             </Text>
           </div>
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {SISTER_PROGRAMS.map((program) => {
-              const Icon = programIcons[program.id]
+              const Icon = programIcons[program.id];
               return (
-                <Card key={program.id} className="flex flex-col items-start gap-4">
+                <Card
+                  key={program.id}
+                  className="flex flex-col items-start gap-4"
+                >
                   <span className="inline-flex size-10 items-center justify-center rounded-full bg-olive-950/5 text-olive-950 dark:bg-white/10 dark:text-white">
                     <Icon className="size-5" />
                   </span>
                   <div className="flex flex-col gap-1">
-                    <h3 className="text-lg font-semibold text-olive-950 dark:text-white">{program.name}</h3>
-                    <p className="text-sm/6 text-olive-700 dark:text-olive-400">{program.category}</p>
+                    <h3 className="text-lg font-semibold text-olive-950 dark:text-white">
+                      {program.name}
+                    </h3>
+                    <p className="text-sm/6 text-olive-700 dark:text-olive-400">
+                      {program.category}
+                    </p>
                   </div>
                   <Text className="text-sm/6">
                     <p>{program.description}</p>
@@ -173,13 +217,18 @@ export default function Page() {
                       reach back via window.opener (reverse tabnabbing). Kept dofollow
                       (no "nofollow") on purpose for network SEO. mt-auto pins links
                       to the bottom so cards of different text lengths line up. */}
-                  <Link href={program.href} target="_blank" rel="noopener" className="mt-auto">
+                  <Link
+                    href={program.href}
+                    target="_blank"
+                    rel="noopener"
+                    className="mt-auto"
+                  >
                     Visit {program.name}
                     <span className="sr-only"> (opens in a new tab)</span>
                     <ArrowNarrowRightIcon />
                   </Link>
                 </Card>
-              )
+              );
             })}
           </div>
         </Container>
@@ -189,9 +238,14 @@ export default function Page() {
       <section className="py-16">
         <Container>
           <Card className="flex flex-col items-start gap-6 bg-olive-950 p-10 ring-0 sm:p-16 dark:bg-olive-900">
-            <Subheading className="max-w-2xl text-white">Ready to build housing that does more?</Subheading>
+            <Subheading className="max-w-2xl text-white">
+              Ready to build housing that does more?
+            </Subheading>
             <Text className="max-w-xl text-olive-300">
-              <p>Join edynsgate as a property partner, or sign in to your tenant portal to get started.</p>
+              <p>
+                Join edynsgate as a property partner, or sign in to your tenant
+                portal to get started.
+              </p>
             </Text>
             <div className="flex flex-wrap items-center gap-3">
               <ButtonLink href="/partners/login" size="lg" color="light">
@@ -205,5 +259,5 @@ export default function Page() {
         </Container>
       </section>
     </>
-  )
+  );
 }
