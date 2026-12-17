@@ -118,7 +118,10 @@ lib/
   email.ts                Resend senders (credentials, approval, equity, invoices…)
   crypto.ts               AES-256-GCM (EE_ENCRYPTION_KEY) for Plaid tokens at rest
   ratelimit.ts            Mongo-backed rate limiting
-  tiers.ts                housing tier ladder (tier 0 apartment → up)
+  tiers.ts                home tier bands 0–6 by program value (client-safe; tierText for display)
+  car-tiers.ts            car tier bands 0–5 by program value (client-safe)
+  tier-rules.ts           pure tier math in cents (qualify, placement, upgrade) — unit-tested
+  car-valuations.ts       encrypted third-party car valuation reports (admin-only)
   format.ts               currency formatting helpers
 components/
   elements/               Design-system primitives (from the kit)
@@ -131,7 +134,8 @@ components/
   properties/             public property cards, filters, move-in button
   invoices/               public invoice summary
 proxy.ts                  Route protection (Next 16 "Middleware")
-scripts/                  seed.mjs + Plaid sandbox/e2e probe scripts
+scripts/                  migrate-tiers.mjs (one-off, dry-run default) + helper scripts
+lib/*.test.ts             Vitest unit tests — run `npm test`
 docs/                     stripe-identity-setup.md + vendor notes (Resend, Stripe rent billing, Plaid Auth)
 vercel.json               Cron: /api/cron/income-check daily at 12:00 UTC
 ```
@@ -208,7 +212,12 @@ When adding an API endpoint, use a **Route Handler** (`app/api/.../route.ts`) �
   - **Car Program** (`car_only`) — 10% of pay, **kept by edynsgate** (not savings, not refundable). After a 3-month trust period (`CAR_TRUST_MONTHS`; admin may go earlier) edynsgate provides a car and pays the insurance (the car is **owned** by edynsgate, or by its nonprofit partner The Von Der Becke Academy Corp when donated — never by the tenant); the car is returned if payments stop or the tenant leaves (`lib/car-assignments.ts`).
   - **Car fleet + Browse cars** (`lib/cars.ts`): only admins add cars, and only once the program **owns** them. Public `/cars` lists `available` cars only (assigned cars are hidden and reappear when returned); VIN/plate/acquisition are admin-only (`toPublicCar`). Car-program tenants can **request** a car (one pending request each); the admin assigns it from the tenant page after the trust period.
   - **Dealer partners** (`partnerType: 'dealer'`, same partner sign-up/portal — `/partners/enroll?type=dealer`): dealers **donate** cars (to the nonprofit) or **sell at a discount** via offers (`lib/car-offers.ts`); admin accepts → marks received (titled to us) → adds to the catalog. **Off-app:** paying dealers for purchased cars, and the nonprofit's IRS Form 1098-C for donated vehicles over $500 (within 30 days).
-  - **Available rent funds** (outside-landlord): rent collected beyond what the landlord is owed is **kept by edynsgate, never refunded**; it covers future rent (shortfalls, job changes) and, once the reserve reaches `UPGRADE_RESERVE_MONTHS` (2) of rent, the tenant is flagged **upgrade-ready** for a nicer (higher-tier) home (`rentFunds()` in `lib/shortfall.ts`).
+  - **Available rent funds** (outside-landlord): rent collected beyond what the landlord is owed is **kept by edynsgate, never refunded**; it covers future rent (shortfalls, job changes) and, once the reserve reaches `UPGRADE_RESERVE_MONTHS` (2) of rent **and** verified income reaches a higher home tier, the tenant is flagged **upgrade-ready** for a nicer (higher-tier) home (`rentFunds()` in `lib/shortfall.ts`, `isTierUpgradeReady` in `lib/tier-rules.ts`).
+  - **Home + car TIERS** (owner-approved 2026-12-16; full rules in `docs/plans/tiers.md`). Tiers decide **placement** (which home/car fits) — never approval, and **never what anyone pays** (40/30/10% unchanged). Settings in `lib/programs.ts`; math in `lib/tier-rules.ts` (integer cents).
+    - Every home/car has an admin-only **program value** (homes: default 1.5 × purchase cost, admin may override; cars: the latest third-party valuation) — used only to qualify, never shown publicly, never for donor receipts. The tier is **derived on the server** from it (homes 0–6, cars 0–5). The **top tiers are open-ended** — home tier 6 is $250,001+, car tier 5 is $30,001+ — because some incomes exceed the old tops; rule 1 still caps every family.
+    - Qualify (rule 1, verified income only): home value ≤ 36× monthly income, car value ≤ 12×. Homes start at the highest tier reached; cars are placed **2 tiers below** the highest fully-affordable tier (floor 0), higher only with a logged family-size override reason (rule 1 still applies).
+    - Car assignment needs a **catalog car** with a valuation ≤ 30 days old (checked atomically in `markCarAssigned`) and **verified** income. Revaluing a car never changes the tenant's payment; the admin tenant page shows old → new tier.
+    - Homes without a program value show **"Tier pending"** (still listed; tier filter skips them). `scripts/migrate-tiers.mjs` re-tiers valued records (dry run first).
   - The **program ledger** (`lib/program-ledger.ts`) holds landlord rent (**not revenue**, never partner equity; landlord payments can't exceed rent on hand) and logs car payments (revenue; used to count the trust period).
   - One Stripe subscription per tenant; the rent/car split is stamped on the **price metadata** and read per invoice by the webhook (`invoiceRentSplit`).
   - Month-end shortfall: cron `/api/cron/rent-shortfall` (27th) emails own-landlord tenants a balance + one-time "pay the difference" Checkout.

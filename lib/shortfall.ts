@@ -2,7 +2,7 @@ import 'server-only'
 
 import type { Tenant } from './tenants'
 import { balancesFor, sumBetween } from './program-ledger'
-import { isUpgradeReady } from './programs'
+import { isTierUpgradeReady, verifiedIncomeCents } from './tier-rules'
 
 /**
  * Own-landlord rent shortfall math, shared by the monthly cron
@@ -60,6 +60,12 @@ export async function rentFunds(
     availableCents: s.onHandCents,
     owedThisMonthCents: s.owedCents,
     reserveCents,
-    upgradeReady: isUpgradeReady(reserveCents, s.rentCents),
+    // Tiers (2026-12-16): the reserve rule AND a verified income that reaches a higher home tier.
+    upgradeReady: isTierUpgradeReady({
+      reserveCents,
+      monthlyRentCents: s.rentCents,
+      incomeCents: verifiedIncomeCents(tenant.employment),
+      currentTier: tenant.currentTier,
+    }),
   }
 }

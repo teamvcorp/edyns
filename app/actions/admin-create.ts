@@ -186,7 +186,8 @@ export async function createPartnerByAdmin(_prev: EnrollState, formData: FormDat
  * Admin takes in a new property on a partner's behalf (e.g. an acquisition or a
  * paper submission). Same validation as every other property form
  * (lib/property-input.ts). Because an admin is entering it, they may set status,
- * tier and equity up front — an "approved" property must be fully priced.
+ * program value (→ derived tier) and equity up front — an "approved" property
+ * must be fully priced.
  */
 export async function createPropertyByAdmin(
   _prev: PropertyEditState,

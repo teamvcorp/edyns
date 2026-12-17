@@ -1239,14 +1239,18 @@ export async function approveTenant(id: string): Promise<boolean> {
 export async function placeTenant(
   tenantId: string,
   propertyId: string,
-  tier: number,
+  /** The home's DERIVED tier (lib/properties.ts); undefined for a "Tier pending" home → currentTier cleared. */
+  tier: number | undefined,
   address: Address,
 ): Promise<boolean> {
   if (!ObjectId.isValid(tenantId) || !ObjectId.isValid(propertyId)) return false
   const col = await tenantsCollection()
+  const set = { currentPropertyId: new ObjectId(propertyId), address, updatedAt: new Date() }
   const res = await col.updateOne(
     { _id: new ObjectId(tenantId) },
-    { $set: { currentPropertyId: new ObjectId(propertyId), currentTier: tier, address, updatedAt: new Date() } },
+    tier === undefined
+      ? { $set: set, $unset: { currentTier: '' } }
+      : { $set: { ...set, currentTier: tier } },
   )
   return res.matchedCount === 1
 }

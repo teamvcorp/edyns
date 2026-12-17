@@ -15,7 +15,7 @@ import { Text } from '@/components/elements/text'
 import { Button, SoftButton } from '@/components/elements/button'
 import { Link } from '@/components/elements/link'
 import { formatAddress, formatCurrency } from '@/lib/format'
-import { tierLabel } from '@/lib/tiers'
+import { tierText } from '@/lib/tiers'
 
 export const metadata: Metadata = { title: 'Move-in requests' }
 
@@ -55,8 +55,7 @@ export default async function AdminMoveInsPage() {
                 <div className="flex flex-col gap-1">
                   <span className="font-medium text-olive-950 dark:text-white">{tenant?.name ?? 'Tenant'}</span>
                   <span className="text-sm text-olive-600 dark:text-olive-500">
-                    {property ? formatAddress(property.address) : 'Property'} · Tier {property?.tier ?? 0} ·{' '}
-                    {tierLabel(property?.tier)}
+                    {property ? formatAddress(property.address) : 'Property'} · {tierText(property?.tier)}
                   </span>
                   <span className="text-xs text-olive-600 dark:text-olive-500">
                     Income: {formatCurrency(tenant?.employment.monthlyIncome)}/mo · Requires{' '}

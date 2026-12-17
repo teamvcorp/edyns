@@ -35,6 +35,17 @@ interface CarAssignmentDoc {
   notes?: string
   /** True when provided before the trust period ended (admin chose to go early). */
   early: boolean
+  /**
+   * Tier snapshot at assignment (ADMIN-ONLY, docs/plans/tiers.md). The car's
+   * live tier can change with a later revaluation; the tenant page shows
+   * "at assignment → now". The tenant's payment never changes either way.
+   */
+  tierAtAssignment?: number
+  programValueCentsAtAssignment?: number
+  /** Rule 5 placement tier for the tenant's verified income at assignment. */
+  placementTier?: number
+  /** Family-size override above the placement tier (rule 5) — reason is required and kept as the audit log. */
+  override?: { reason: string; by: string; at: Date }
   status: CarAssignmentStatus
   assignedAt: Date
   returnedAt?: Date
@@ -81,6 +92,10 @@ export async function assignCar(input: {
   insurance?: string
   notes?: string
   early: boolean
+  tierAtAssignment?: number
+  programValueCentsAtAssignment?: number
+  placementTier?: number
+  override?: { reason: string; by: string; at: Date }
 }): Promise<CarAssignment | null> {
   if (!ObjectId.isValid(input.tenantId)) return null
   if (input.carId !== undefined && !ObjectId.isValid(input.carId)) return null
@@ -95,6 +110,10 @@ export async function assignCar(input: {
     insurance: input.insurance,
     notes: input.notes,
     early: input.early,
+    tierAtAssignment: input.tierAtAssignment,
+    programValueCentsAtAssignment: input.programValueCentsAtAssignment,
+    placementTier: input.placementTier,
+    override: input.override,
     status: 'active',
     assignedAt: new Date(),
   }

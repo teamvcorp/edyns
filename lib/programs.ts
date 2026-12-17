@@ -130,6 +130,31 @@ export function isUpgradeReady(reserveCents: number, monthlyRentCents: number): 
   return monthlyRentCents > 0 && reserveCents >= UPGRADE_RESERVE_MONTHS * monthlyRentCents
 }
 
+// ---- Home + car TIERS: qualifying settings (owner-approved 2026-12-16) -------
+//
+// Tiers decide WHICH home or car a family may be placed in. They NEVER change
+// what the family pays — payments stay 40% / 30% / 10% of pay (rates above).
+// Full rules: docs/plans/tiers.md. Pure math lives in lib/tier-rules.ts; the
+// band tables in lib/tiers.ts (homes) and lib/car-tiers.ts (cars).
+//
+// Rule 1 (qualifying): an item's PROGRAM VALUE spread over its term must be at
+// most QUALIFY_INCOME_PERCENT of verified monthly income:
+//   home: programValue / HOME_TERM_MONTHS ≤ 10% of income  → max home = 36 × income
+//   car:  programValue / CAR_TERM_MONTHS  ≤ 10% of income  → max car  = 12 × income
+
+/** Share of verified monthly income (whole percent) an item's value-per-month may use. */
+export const QUALIFY_INCOME_PERCENT = 10
+/** Months a home's program value is spread over for qualifying (30 years). */
+export const HOME_TERM_MONTHS = 360
+/** Months a car's program value is spread over for qualifying (10 years). */
+export const CAR_TERM_MONTHS = 120
+/** A home's program value defaults to its purchase cost × this (admin may override). */
+export const PROGRAM_VALUE_MARKUP = 1.5
+/** Cars are placed this many tiers below the highest car tier the family qualifies for (floor 0). */
+export const CAR_TIERS_BELOW_MAX = 2
+/** A car can only be assigned with a third-party valuation at most this many days old. */
+export const VALUATION_MAX_AGE_DAYS = 30
+
 /** Program ids with an outside landlord (rent forwarded by staff) — for DB queries. */
 export const OUTSIDE_LANDLORD_PROGRAMS = PROGRAM_IDS.filter((id) => PROGRAMS[id].outsideLandlord)
 

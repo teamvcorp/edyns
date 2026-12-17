@@ -23,10 +23,15 @@ function Status({ state }: { state: CarFormState }) {
   return null
 }
 
+/** One catalog car in the picker. `aboveTier` = needs a family-size override reason (rule 5). */
+export type AssignableCar = { id: string; label: string; aboveTier?: boolean }
+
 /**
- * Provide a program-owned car. Pick it from the catalog (lib/cars.ts — the car is
- * reserved atomically and hidden from Browse cars) or, for a car not in the
- * catalog, describe it. The server enforces the trust period unless "early" is ticked.
+ * Provide a program-owned car from the catalog (lib/cars.ts — reserved atomically
+ * and hidden from Browse cars). Tier rules (docs/plans/tiers.md) are enforced on
+ * the server: verified income, a valuation ≤ 30 days old, value ≤ the tenant's
+ * max (rule 1) and the "2 below" placement tier unless an override reason is
+ * given (rule 5). The server also enforces the trust period unless "early" is ticked.
  */
 export function AssignCarForm({
   tenantId,
@@ -36,22 +41,23 @@ export function AssignCarForm({
 }: {
   tenantId: string
   trusted: boolean
-  /** Available catalog cars. */
-  cars?: { id: string; label: string }[]
+  /** Available catalog cars, labelled with tier / seats / valuation status by the page. */
+  cars?: AssignableCar[]
   /** The tenant's pending "Request this car", preselected when still available. */
   requestedCarId?: string
 }) {
   const [state, action, pending] = useActionState<CarFormState, FormData>(assignCarAction, undefined)
   const initial = requestedCarId && cars.some((c) => c.id === requestedCarId) ? requestedCarId : ''
   const [carId, setCarId] = useState(initial)
+  const needsOverride = cars.find((c) => c.id === carId)?.aboveTier === true
   return (
     <form action={action} className="flex flex-col gap-4">
       <input type="hidden" name="tenantId" value={tenantId} />
       <label className={labelClass}>
         Catalog car
-        <select name="carId" value={carId} onChange={(e) => setCarId(e.target.value)} className={inputClass}>
-          <option value="">
-            {cars.length ? 'Not from the catalog — describe it below' : 'No available cars in the catalog'}
+        <select name="carId" required value={carId} onChange={(e) => setCarId(e.target.value)} className={inputClass}>
+          <option value="" disabled>
+            {cars.length ? 'Select a car…' : 'No available cars in the catalog'}
           </option>
           {cars.map((c) => (
             <option key={c.id} value={c.id}>
@@ -61,16 +67,21 @@ export function AssignCarForm({
           ))}
         </select>
       </label>
+      {needsOverride && (
+        <label className={labelClass}>
+          Family-size override reason (required for a car above the placement tier)
+          <input
+            name="overrideReason"
+            required
+            maxLength={500}
+            placeholder="e.g. Household of 7 — needs 8 seats; no lower-tier car with enough seats"
+            className={inputClass}
+          />
+        </label>
+      )}
       <label className={labelClass}>
-        {carId ? 'Vehicle description (optional — taken from the catalog)' : 'Vehicle'}
-        <input
-          name="vehicle"
-          required={!carId}
-          minLength={3}
-          maxLength={200}
-          placeholder="2019 Honda Civic LX, silver"
-          className={inputClass}
-        />
+        Vehicle description (optional — taken from the catalog)
+        <input name="vehicle" maxLength={200} placeholder="2019 Honda Civic LX, silver" className={inputClass} />
       </label>
       <div className="grid gap-4 sm:grid-cols-3">
         <label className={labelClass}>

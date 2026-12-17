@@ -44,7 +44,7 @@ const steps = [
   {
     icon: ClockIcon,
     title: `${CAR_TRUST_MONTHS}-month trust period`,
-    body: `After ${CAR_TRUST_MONTHS} months of on-time payments, you’re ready for a car. Browse the program cars and request the one you’d like.`,
+    body: `After ${CAR_TRUST_MONTHS} months of on-time payments, you’re ready for a car. Browse the program cars and request the one you’d like — staff confirm it fits your car tier.`,
   },
   {
     icon: KeyIcon,
@@ -58,6 +58,8 @@ const rules = [
   'edynsgate pays the car’s insurance while you’re in the program.',
   'If payments stop or you leave the program, the car is returned.',
   `Your ${carPct}% is the program fee for the car. It isn’t savings and isn’t refunded.`,
+  // Tiers (docs/plans/tiers.md): labels only on public pages — no dollar bands, no car values, no promises.
+  `Every program car has a car tier based on its current value. Your verified income decides which car tiers fit you, and staff match you to a car in your tier. Tiers never change your ${carPct}%.`,
 ]
 
 export default function CarProgramPage() {

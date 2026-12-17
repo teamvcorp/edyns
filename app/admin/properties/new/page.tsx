@@ -38,7 +38,8 @@ export default async function AdminNewPropertyPage({
           <Text className="text-pretty">
             <p>
               Take in a property on a partner’s behalf. Choose the owner, then either save it as pending or approve it
-              now — an approved property needs its tier, income requirement and equity set. The partner will see it when
+              now — an approved property needs its purchase cost or program value (which sets its tier), income requirement and
+              equity set. The partner will see it when
               they sign in.
             </p>
             <p>

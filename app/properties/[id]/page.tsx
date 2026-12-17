@@ -14,7 +14,7 @@ import { Link } from '@/components/elements/link'
 import { ButtonLink } from '@/components/elements/button'
 import { MoveInButton } from '@/components/properties/move-in-button'
 import { formatNumber, formatCurrency, formatAddress } from '@/lib/format'
-import { tierLabel } from '@/lib/tiers'
+import { tierText } from '@/lib/tiers'
 
 export const metadata: Metadata = { title: 'Property' }
 
@@ -67,7 +67,7 @@ async function MoveInCta({ propertyId, incomeRequirement }: { propertyId: string
     return (
       <Text className="text-sm/6">
         <p>
-          This tier requires <strong>{formatCurrency(incomeRequirement)}/mo</strong> income. Your income on file is{' '}
+          This home requires <strong>{formatCurrency(incomeRequirement)}/mo</strong> income. Your income on file is{' '}
           {formatCurrency(tenant.employment.monthlyIncome)}/mo.
         </p>
       </Text>
@@ -92,7 +92,7 @@ export default async function PropertyDetailPage({ params }: { params: Promise<{
         <div className="flex flex-col gap-2">
           <Link href="/properties">← Back to all properties</Link>
           <Eyebrow>
-            Tier {property.tier ?? 0} · {tierLabel(property.tier)}
+            {tierText(property.tier)}
           </Eyebrow>
           <Subheading>
             {property.address.city}, {property.address.state}

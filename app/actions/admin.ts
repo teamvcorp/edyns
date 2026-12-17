@@ -12,7 +12,7 @@ import {
   getPropertyById,
   transferProperty,
 } from '@/lib/properties'
-import { parsePropertyForm } from '@/lib/property-input'
+import { parsePropertyForm, parseHomeValueFields } from '@/lib/property-input'
 import {
   updatePartner,
   deletePartner,
@@ -64,7 +64,6 @@ import {
   type ImportedSubscription,
 } from '@/lib/stripe'
 import { sendApprovalEmail, sendWelcomeBackEmail, sendVerificationResetEmail } from '@/lib/email'
-import { MIN_TIER, MAX_TIER } from '@/lib/tiers'
 import { logError } from '@/lib/log'
 import { programOf, parseProgramAmounts } from '@/lib/programs'
 
@@ -75,18 +74,21 @@ export async function approvePropertyAction(_prev: AdminActionState, formData: F
 
   const id = String(formData.get('id') ?? '')
   const equity = Number(String(formData.get('equityGenerated') ?? '').trim())
-  const tier = Number(String(formData.get('tier') ?? '').trim())
   const incomeRequirement = Number(String(formData.get('incomeRequirement') ?? '').trim())
   const shareRaw = String(formData.get('equitySharePercent') ?? '').trim()
   const equitySharePercent = shareRaw === '' ? 10 : Number(shareRaw)
+  // The tier is DERIVED from the program value (never posted) — see lib/tier-rules.ts.
+  const value = parseHomeValueFields(
+    String(formData.get('purchaseCost') ?? ''),
+    String(formData.get('programValue') ?? ''),
+    { requireValue: true },
+  )
 
   if (!id) return { error: 'Missing property id.' }
   if (!Number.isFinite(equity) || equity < 0) {
     return { error: 'Enter the equity amount to generate for this partner.' }
   }
-  if (!Number.isInteger(tier) || tier < MIN_TIER || tier > MAX_TIER) {
-    return { error: 'Choose a housing tier.' }
-  }
+  if (!value.ok) return { error: value.error }
   if (!Number.isFinite(incomeRequirement) || incomeRequirement < 0) {
     return { error: 'Enter the monthly income requirement.' }
   }
@@ -94,7 +96,13 @@ export async function approvePropertyAction(_prev: AdminActionState, formData: F
     return { error: 'Partner equity share must be a percent between 0 and 100.' }
   }
 
-  const ok = await approveProperty(id, { equityGenerated: equity, tier, incomeRequirement, equitySharePercent })
+  const ok = await approveProperty(id, {
+    equityGenerated: equity,
+    programValueCents: value.programValueCents!, // requireValue: true guarantees it
+    purchaseCostCents: value.purchaseCostCents,
+    incomeRequirement,
+    equitySharePercent,
+  })
   if (!ok) return { error: 'Property not found.' }
 
   revalidatePath('/admin/properties')
@@ -687,7 +695,7 @@ export async function importStripeSubscriptionAction(formData: FormData): Promis
     imported: true,
   })
   await approveTenant(tenantId)
-  await placeTenant(tenantId, propertyId, property.tier ?? 0, property.address)
+  await placeTenant(tenantId, propertyId, property.tier, property.address)
 
   revalidatePath('/admin/tenants')
   revalidatePath(`/admin/tenants/${tenantId}`)
@@ -729,7 +737,7 @@ export async function approveMoveInAction(formData: FormData): Promise<void> {
     const property = await getPropertyById(req.propertyId)
     await setRequestStatus(id, 'approved')
     // Place the tenant at the property's tier and move their address to the new home.
-    if (property) await placeTenant(req.tenantId, req.propertyId, property.tier ?? 0, property.address)
+    if (property) await placeTenant(req.tenantId, req.propertyId, property.tier, property.address)
   }
   revalidatePath('/admin/move-ins')
   revalidatePath('/tenants')

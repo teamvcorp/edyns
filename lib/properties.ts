@@ -3,6 +3,7 @@ import 'server-only'
 import { ObjectId, type Collection } from 'mongodb'
 import { getDb } from './mongodb'
 import type { Address } from './users'
+import { homeTierForValue } from './tier-rules'
 
 export type PropertyStatus = 'pending' | 'approved' | 'rejected'
 
@@ -26,8 +27,21 @@ export interface PropertyDoc {
    * property; applied by the Stripe webhook when rent is collected. Defaults to 10.
    */
   equitySharePercent?: number
-  /** Housing tier (0-5). Admin sets this before approving. */
+  /**
+   * Housing tier (0-6), DERIVED from programValueCents on every write
+   * (homeTierForValue) — never posted by a form. Stored so the public listing can
+   * filter/sort in Mongo. Records without programValueCents may still carry a
+   * pre-2026-12-16 tier; readers ignore it (toProperty shows "Tier pending").
+   */
   tier?: number
+  /**
+   * ADMIN-ONLY. Value used to QUALIFY a family (rule 1, lib/tier-rules.ts) and
+   * set the tier. Defaults to 1.5 × purchase cost; admin may override. Never shown
+   * publicly, never used for donor receipts, never changes what a tenant pays.
+   */
+  programValueCents?: number
+  /** ADMIN-ONLY. What the home cost (or the basis for its program value). */
+  purchaseCostCents?: number
   /** Minimum tenant monthly income (USD) required to move into this property. */
   incomeRequirement?: number
   /**
@@ -52,12 +66,22 @@ export interface PropertyDoc {
   approvedAt?: Date
 }
 
-/** Plain, serializable shape for passing to Client Components. */
-export type Property = Omit<PropertyDoc, '_id' | 'partnerId' | 'ownershipHistory'> & {
+/** Admin-only money fields — stripped from every Property that leaves this module (see toProperty). */
+type ValueFields = 'programValueCents' | 'purchaseCostCents'
+
+/**
+ * Plain, serializable shape for passing to Client Components and public/partner
+ * pages. It NEVER contains the program value or purchase cost; `tier` is the
+ * derived tier (undefined = "Tier pending").
+ */
+export type Property = Omit<PropertyDoc, '_id' | 'partnerId' | 'ownershipHistory' | ValueFields> & {
   id: string
   partnerId: string
   ownershipHistory?: { partnerId: string; until: Date }[]
 }
+
+/** Admin pages only: a Property plus its admin-only value fields. */
+export type AdminProperty = Property & Pick<PropertyDoc, ValueFields>
 
 export interface PropertyInput {
   address: Address
@@ -70,10 +94,41 @@ export interface PropertyInput {
   galleryUrls: string[]
   assessedValue: number
   askingPrice: number
-  tier?: number
   incomeRequirement?: number
   monthlyRent?: number
   equitySharePercent?: number
+  /** Admin-only (parsePropertyForm with admin: true). The tier is derived from it here, never passed in. */
+  programValueCents?: number
+  /** Admin-only. */
+  purchaseCostCents?: number
+}
+
+/** Tier for a stored program value; undefined when the home isn't valued (or is over the top band). */
+function derivedTier(programValueCents: number | undefined | null): number | undefined {
+  return typeof programValueCents === 'number' ? (homeTierForValue(programValueCents) ?? undefined) : undefined
+}
+
+/**
+ * Split an input into plain fields and the value fields, and DERIVE the tier on
+ * the server. `$unset` lists value fields the admin cleared (so an edit can
+ * remove a value instead of storing null).
+ */
+function splitValueFields<T extends PropertyInput>(input: T) {
+  const { programValueCents, purchaseCostCents, ...plain } = input
+  const set: Partial<PropertyDoc> = {}
+  const unset: Record<string, ''> = {}
+  if (typeof programValueCents === 'number') {
+    set.programValueCents = programValueCents
+    const tier = derivedTier(programValueCents)
+    if (tier !== undefined) set.tier = tier
+    else unset.tier = ''
+  } else {
+    unset.programValueCents = ''
+    unset.tier = ''
+  }
+  if (typeof purchaseCostCents === 'number') set.purchaseCostCents = purchaseCostCents
+  else unset.purchaseCostCents = ''
+  return { plain, set, unset }
 }
 
 async function propertiesCollection(): Promise<Collection<PropertyDoc>> {
@@ -84,10 +139,17 @@ async function propertiesCollection(): Promise<Collection<PropertyDoc>> {
   return col
 }
 
+/**
+ * Public/partner-safe mapper. SECURITY: drops the admin-only value fields, and
+ * replaces any stored tier with the one derived from the program value — an
+ * unvalued (pre-migration) home reads as tier undefined = "Tier pending".
+ */
 function toProperty(doc: PropertyDoc): Property {
-  const { _id, partnerId, ownershipHistory, ...rest } = doc
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- purchaseCostCents is dropped on purpose
+  const { _id, partnerId, ownershipHistory, programValueCents, purchaseCostCents, tier: _storedTier, ...rest } = doc
   return {
     ...rest,
+    tier: derivedTier(programValueCents),
     id: _id.toString(),
     partnerId: partnerId.toString(),
     // ObjectIds aren't serializable to Client Components — expose plain strings.
@@ -95,13 +157,25 @@ function toProperty(doc: PropertyDoc): Property {
   }
 }
 
+/** Admin-only mapper: the safe Property plus the value fields. Only admin pages may call admin getters. */
+function toAdminProperty(doc: PropertyDoc): AdminProperty {
+  return {
+    ...toProperty(doc),
+    programValueCents: doc.programValueCents ?? undefined,
+    purchaseCostCents: doc.purchaseCostCents ?? undefined,
+  }
+}
+
+/** Partner submission. Value fields are admin-only, so they are never taken from this path. */
 export async function createProperty(partnerId: string, input: PropertyInput): Promise<Property> {
   const col = await propertiesCollection()
   const now = new Date()
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- partners can't set value fields
+  const { programValueCents, purchaseCostCents, ...plain } = input
   const doc: PropertyDoc = {
     _id: new ObjectId(),
     partnerId: new ObjectId(partnerId),
-    ...input,
+    ...plain,
     status: 'pending',
     createdAt: now,
     updatedAt: now,
@@ -121,10 +195,12 @@ export async function createPropertyAsAdmin(
 ): Promise<Property> {
   const col = await propertiesCollection()
   const now = new Date()
+  const { plain, set } = splitValueFields(input) // tier derived here, on the server
   const doc: PropertyDoc = {
     _id: new ObjectId(),
     partnerId: new ObjectId(partnerId),
-    ...input,
+    ...plain,
+    ...set,
     createdByAdmin: true,
     createdAt: now,
     updatedAt: now,
@@ -185,28 +261,54 @@ export async function getPropertyById(id: string): Promise<Property | null> {
 
 // ---- Admin ----
 
-export async function listAllProperties(status?: PropertyStatus): Promise<Property[]> {
+/** ADMIN PAGES ONLY — includes program value + purchase cost. */
+export async function getAdminPropertyById(id: string): Promise<AdminProperty | null> {
+  if (!ObjectId.isValid(id)) return null
+  const col = await propertiesCollection()
+  const doc = await col.findOne({ _id: new ObjectId(id) })
+  return doc ? toAdminProperty(doc) : null
+}
+
+/** ADMIN PAGES ONLY — includes program value + purchase cost. */
+export async function listAllProperties(status?: PropertyStatus): Promise<AdminProperty[]> {
   const col = await propertiesCollection()
   const filter = status ? { status } : {}
   const docs = await col.find(filter).sort({ createdAt: -1 }).toArray()
-  return docs.map(toProperty)
+  return docs.map(toAdminProperty)
 }
 
-/** Public listing — only approved properties, ordered by tier then newest. */
+/**
+ * Public listing — only approved properties, ordered by tier then newest.
+ * The tier filter only matches VALUED homes: an unvalued home ("Tier pending")
+ * still lists under "All tiers" but never under a specific tier (owner decision
+ * 2026-12-16), even if it carries a pre-migration tier number.
+ */
 export async function listApprovedProperties(filter?: { zip?: string; tier?: number }): Promise<Property[]> {
   const col = await propertiesCollection()
   const query: Record<string, unknown> = { status: 'approved' }
   if (filter?.zip) query['address.postalCode'] = filter.zip
-  if (filter?.tier !== undefined && Number.isFinite(filter.tier)) query.tier = filter.tier
+  if (filter?.tier !== undefined && Number.isFinite(filter.tier)) {
+    query.tier = filter.tier
+    query.programValueCents = { $type: 'number' }
+  }
   const docs = await col.find(query).sort({ tier: 1, createdAt: -1 }).toArray()
   return docs.map(toProperty)
 }
 
+/** Approve a property. The tier is DERIVED from programValueCents here — callers can't pass one. */
 export async function approveProperty(
   id: string,
-  opts: { equityGenerated: number; tier: number; incomeRequirement: number; equitySharePercent: number },
+  opts: {
+    equityGenerated: number
+    programValueCents: number
+    purchaseCostCents?: number
+    incomeRequirement: number
+    equitySharePercent: number
+  },
 ): Promise<boolean> {
   if (!ObjectId.isValid(id)) return false
+  const tier = derivedTier(opts.programValueCents)
+  if (tier === undefined) return false // over the top band — the action refuses this first
   const col = await propertiesCollection()
   const res = await col.updateOne(
     { _id: new ObjectId(id) },
@@ -214,7 +316,9 @@ export async function approveProperty(
       $set: {
         status: 'approved',
         equityGenerated: opts.equityGenerated,
-        tier: opts.tier,
+        programValueCents: opts.programValueCents,
+        tier,
+        ...(opts.purchaseCostCents !== undefined ? { purchaseCostCents: opts.purchaseCostCents } : {}),
         incomeRequirement: opts.incomeRequirement,
         equitySharePercent: opts.equitySharePercent,
         approvedAt: new Date(),
@@ -243,9 +347,13 @@ export async function updateProperty(
 ): Promise<boolean> {
   if (!ObjectId.isValid(id)) return false
   const col = await propertiesCollection()
-  const set: Partial<PropertyDoc> = { ...input, updatedAt: new Date() }
+  // Tier derived from the program value on the server; cleared values are $unset.
+  const { plain, set: valueSet, unset } = splitValueFields(input)
+  const set: Partial<PropertyDoc> = { ...plain, ...valueSet, updatedAt: new Date() }
   if (input.status === 'approved' && !('approvedAt' in set)) set.approvedAt = new Date()
-  const res = await col.updateOne({ _id: new ObjectId(id) }, { $set: set })
+  const update: Record<string, unknown> = { $set: set }
+  if (Object.keys(unset).length) update.$unset = unset
+  const res = await col.updateOne({ _id: new ObjectId(id) }, update)
   return res.matchedCount === 1
 }
 

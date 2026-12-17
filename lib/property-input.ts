@@ -1,7 +1,8 @@
 import 'server-only'
 
 import type { PropertyInput, PropertyStatus } from './properties'
-import { MIN_TIER, MAX_TIER } from './tiers'
+import { defaultProgramValue, homeTierForValue, parseDollarsToCents } from './tier-rules'
+import { formatCents } from './format'
 import { logWarn } from './log'
 
 /**
@@ -36,10 +37,13 @@ const BASE_FIELDS = [
   'galleryUrls',
 ] as const
 
+// No `tier` here on purpose: the tier is DERIVED from the program value on the
+// server (lib/properties.ts) — a posted tier is never read.
 const ADMIN_FIELDS = [
   'status',
   'equityGenerated',
-  'tier',
+  'purchaseCost',
+  'programValue',
   'incomeRequirement',
   'equitySharePercent',
   'monthlyRent',
@@ -81,6 +85,47 @@ function num(v: string): number | null {
   if (v.trim() === '') return null
   const n = Number(v)
   return Number.isFinite(n) ? n : null
+}
+
+export type HomeValueResult =
+  | { ok: true; programValueCents?: number; purchaseCostCents?: number }
+  | { ok: false; field: 'purchaseCost' | 'programValue'; error: string }
+
+/**
+ * Admin-only home value fields (rule 3, docs/plans/tiers.md), posted in DOLLARS:
+ *   purchaseCost  — what the home cost (optional)
+ *   programValue  — override (optional); blank → PROGRAM_VALUE_MARKUP × purchase cost
+ * Tier 6 is open-ended ("$250,001+"), so no value is refused for being high —
+ * rule 1 limits each family at placement time. `requireValue` (approved
+ * homes) demands one of the two, replacing the old "Choose a housing tier" rule.
+ * Shared by parsePropertyForm and approvePropertyAction so the rule can't drift.
+ */
+export function parseHomeValueFields(
+  purchaseCostRaw: string,
+  programValueRaw: string,
+  opts: { requireValue: boolean },
+): HomeValueResult {
+  const cost = parseDollarsToCents(purchaseCostRaw)
+  if (cost === 'invalid') return { ok: false, field: 'purchaseCost', error: 'Enter the purchase cost in dollars.' }
+  const override = parseDollarsToCents(programValueRaw)
+  if (override === 'invalid') return { ok: false, field: 'programValue', error: 'Enter the program value in dollars.' }
+
+  const programValueCents = override ?? (cost !== null ? defaultProgramValue(cost) : null)
+  if (programValueCents === null) {
+    return opts.requireValue
+      ? { ok: false, field: 'programValue', error: 'Enter a purchase cost or program value — an approved home needs a tier.' }
+      : { ok: true, purchaseCostCents: undefined, programValueCents: undefined }
+  }
+  // The top tier is open-ended ("$250,001+"), so any valid value gets a tier. Only
+  // the $10M typo guard can fail here (e.g. 1.5 × a mistyped cost).
+  if (homeTierForValue(programValueCents) === null) {
+    return {
+      ok: false,
+      field: override === null ? 'purchaseCost' : 'programValue',
+      error: `${formatCents(programValueCents)} looks too large — check the amount.`,
+    }
+  }
+  return { ok: true, programValueCents, purchaseCostCents: cost ?? undefined }
 }
 
 export interface AdminPropertyFields {
@@ -137,7 +182,7 @@ export function parsePropertyForm(formData: FormData, opts: { admin?: boolean } 
 
   // Admin-only fields
   let admin: AdminPropertyFields | undefined
-  let tier: number | null = null
+  let homeValue: HomeValueResult | null = null
   let incomeRequirement: number | null = null
   let monthlyRent: number | null = null
   if (opts.admin) {
@@ -145,7 +190,9 @@ export function parsePropertyForm(formData: FormData, opts: { admin?: boolean } 
     if (!STATUSES.includes(status)) errors.status = 'Choose a valid status.'
 
     const equityGenerated = num(values.equityGenerated)
-    tier = num(values.tier)
+    // Program value → tier (derived on save in lib/properties.ts). Required once approved.
+    homeValue = parseHomeValueFields(values.purchaseCost, values.programValue, { requireValue: status === 'approved' })
+    if (!homeValue.ok) errors[homeValue.field] = homeValue.error
     incomeRequirement = num(values.incomeRequirement)
     const equitySharePercent = num(values.equitySharePercent)
     monthlyRent = num(values.monthlyRent)
@@ -159,9 +206,6 @@ export function parsePropertyForm(formData: FormData, opts: { admin?: boolean } 
     if (status === 'approved') {
       if (equityGenerated === null || equityGenerated < 0) {
         errors.equityGenerated = 'Set the equity generated for an approved property.'
-      }
-      if (tier === null || !Number.isInteger(tier) || tier < MIN_TIER || tier > MAX_TIER) {
-        errors.tier = 'Choose a housing tier.'
       }
       if (incomeRequirement === null || incomeRequirement < 0) {
         errors.incomeRequirement = 'Set the monthly income requirement.'
@@ -196,7 +240,10 @@ export function parsePropertyForm(formData: FormData, opts: { admin?: boolean } 
     askingPrice: askingPrice!,
   }
   if (opts.admin) {
-    input.tier = tier ?? undefined
+    if (homeValue?.ok) {
+      input.programValueCents = homeValue.programValueCents
+      input.purchaseCostCents = homeValue.purchaseCostCents
+    }
     input.incomeRequirement = incomeRequirement ?? undefined
     input.monthlyRent = monthlyRent ?? undefined
   }

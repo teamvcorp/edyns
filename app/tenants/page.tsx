@@ -14,7 +14,7 @@ import { getCar, toPublicCar, carTitle } from '@/lib/cars'
 import { getPendingCarRequest } from '@/lib/car-requests'
 import { withdrawCarRequestAction } from '@/app/actions/cars'
 import { PublicPropertyCard } from '@/components/properties/public-property-card'
-import { tierLabel } from '@/lib/tiers'
+import { tierText } from '@/lib/tiers'
 import { formatAddress, formatCurrency, formatCents } from '@/lib/format'
 import { PlaidVerifyButton } from '@/components/tenants/plaid-verify-button'
 import { SelfEmployedToggle } from '@/components/tenants/self-employed-toggle'
@@ -454,7 +454,7 @@ export default async function TenantPortalPage({
           <h3 className="text-lg font-semibold text-olive-950 dark:text-white">The home you’re interested in</h3>
           <Text className="text-sm/6">
             <p>
-              {formatAddress(hintedProperty.address)} · Tier {hintedProperty.tier ?? 0} · {tierLabel(hintedProperty.tier)}.{' '}
+              {formatAddress(hintedProperty.address)} · {tierText(hintedProperty.tier)}.{' '}
               <Link href={`/properties/${hintedProperty.id}`}>View home</Link>
             </p>
           </Text>
@@ -696,7 +696,7 @@ export default async function TenantPortalPage({
                   </span>
                   {property && (
                     <span className="text-xs text-olive-600 dark:text-olive-500">
-                      Tier {property.tier ?? 0} · {tierLabel(property.tier)}
+                      {tierText(property.tier)}
                     </span>
                   )}
                 </div>

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { requireRole } from '@/lib/dal'
-import { getPropertyById } from '@/lib/properties'
+import { getAdminPropertyById } from '@/lib/properties'
 import { listPartners } from '@/lib/users'
 import { findTenantByProperty } from '@/lib/tenants'
 import { adminDeletePropertyAction, addCashRentPaymentAction } from '@/app/actions/admin'
@@ -41,7 +41,8 @@ export default async function AdminPropertyEditPage({
   const { id } = await params
   const { cash, created } = await searchParams
 
-  const property = await getPropertyById(id)
+  // Admin page: includes the admin-only program value + purchase cost (never sent to public pages).
+  const property = await getAdminPropertyById(id)
   if (!property) notFound()
 
   const partners = await listPartners()

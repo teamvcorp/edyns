@@ -22,7 +22,7 @@ export async function requestMoveIn(_prev: MoveInState, formData: FormData): Pro
 
   const required = property.incomeRequirement ?? 0
   if (tenant.employment.monthlyIncome < required) {
-    return { error: `This tier requires $${required.toLocaleString()}/mo income.` }
+    return { error: `This home requires $${required.toLocaleString()}/mo income.` }
   }
 
   if (await hasActiveRequest(tenant.id, propertyId)) {

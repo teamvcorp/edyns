@@ -7,13 +7,15 @@ import { Button, SoftButton } from '@/components/elements/button'
 import { Link } from '@/components/elements/link'
 import { StatusBadge } from '@/components/partners/status-badge'
 import { approvePropertyAction, rejectPropertyAction, type AdminActionState } from '@/app/actions/admin'
-import { formatCurrency, formatNumber, formatAddress } from '@/lib/format'
-import { TIERS } from '@/lib/tiers'
-import type { Property } from '@/lib/properties'
+import { formatCurrency, formatNumber, formatAddress, formatCents } from '@/lib/format'
+import { tierText } from '@/lib/tiers'
+import type { AdminProperty } from '@/lib/properties'
+import { HomeValueFields, homeValueDefaults } from '@/components/admin/home-value-fields'
 
 import { inputClass } from '@/components/elements/input'
 
-export function PropertyReviewCard({ property }: { property: Property }) {
+/** Admin review list only — `property` carries admin-only value fields (listAllProperties). */
+export function PropertyReviewCard({ property }: { property: AdminProperty }) {
   const [approveState, approveAction, approving] = useActionState<AdminActionState, FormData>(
     approvePropertyAction,
     undefined,
@@ -79,7 +81,11 @@ export function PropertyReviewCard({ property }: { property: Property }) {
 
       {property.status === 'approved' && (
         <p className="text-sm text-olive-700 dark:text-olive-300">
-          Equity generated: <span className="font-semibold">{formatCurrency(property.equityGenerated)}</span>
+          Equity generated: <span className="font-semibold">{formatCurrency(property.equityGenerated)}</span> ·{' '}
+          {tierText(property.tier)}
+          {property.programValueCents !== undefined
+            ? ` · program value ${formatCents(property.programValueCents)}`
+            : ' — add a program value on Edit'}
         </p>
       )}
       {property.status === 'rejected' && (
@@ -101,25 +107,15 @@ export function PropertyReviewCard({ property }: { property: Property }) {
                 className={`mt-1 ${inputClass}`}
               />
             </label>
-            <div className="grid grid-cols-2 gap-3">
-              <label className="text-sm font-medium text-olive-950 dark:text-white">
-                Housing tier
-                <select name="tier" defaultValue="" className={`mt-1 ${inputClass}`}>
-                  <option value="" disabled>
-                    Select tier…
-                  </option>
-                  {TIERS.map((t) => (
-                    <option key={t.value} value={t.value}>
-                      {t.value} · {t.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="text-sm font-medium text-olive-950 dark:text-white">
-                Income req. (USD/mo)
-                <input type="number" name="incomeRequirement" inputMode="numeric" placeholder="e.g. 2500" className={`mt-1 ${inputClass}`} />
-              </label>
-            </div>
+            {/* No tier picker: the server derives the tier from the program value (docs/plans/tiers.md). */}
+            <HomeValueFields
+              {...homeValueDefaults(property)}
+              hint={`Partner’s asking price ${formatCurrency(property.askingPrice)}; assessed ${formatCurrency(property.assessedValue)}.`}
+            />
+            <label className="text-sm font-medium text-olive-950 dark:text-white">
+              Income req. (USD/mo)
+              <input type="number" name="incomeRequirement" inputMode="numeric" placeholder="e.g. 2500" className={`mt-1 ${inputClass}`} />
+            </label>
             <label className="text-sm font-medium text-olive-950 dark:text-white">
               Partner equity share (% of rent)
               <input

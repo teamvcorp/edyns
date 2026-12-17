@@ -27,7 +27,17 @@ import { LandlordPaymentForm, LedgerAdjustmentForm } from '@/components/admin/pr
 import { balancesFor, listLedger } from '@/lib/program-ledger'
 import { rentFunds } from '@/lib/shortfall'
 import { listCarAssignments } from '@/lib/car-assignments'
-import { listAvailableCars, carTitle } from '@/lib/cars'
+import { listAvailableCars, carTitle, getCar, type Car } from '@/lib/cars'
+import {
+  verifiedIncomeCents,
+  highestHomeTierFor,
+  carTierFor,
+  qualifiesForCar,
+  isValuationFresh,
+  type CarTierPlacement,
+} from '@/lib/tier-rules'
+import { tierText } from '@/lib/tiers'
+import { carTierLabel } from '@/lib/car-tiers'
 import { getPendingCarRequest } from '@/lib/car-requests'
 import { AssignCarForm, ReturnCarForm } from '@/components/admin/car-assignment-forms'
 import { randomUUID } from 'node:crypto'
@@ -97,6 +107,31 @@ function todayDateInput(): string {
 /** Tomorrow as yyyy-mm-dd — earliest allowed next draft date. */
 function tomorrowDateInput(): string {
   return new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+}
+
+/**
+ * Label one catalog car for the assign picker: tier, seats (family-size check)
+ * and whether it passes the tier rules for this tenant. Display only — the
+ * server re-checks everything in assignCarAction. Reads the clock (valuation
+ * freshness), so it lives outside the component.
+ */
+function assignableCar(c: Car, incomeCents: number | null, placement: CarTierPlacement | null) {
+  const fresh = isValuationFresh(c.lastValuedAt, new Date())
+  const value = c.programValueCents
+  const overMax = incomeCents !== null && value !== undefined && !qualifiesForCar(value, incomeCents)
+  const aboveTier = placement !== null && c.tier !== undefined && !overMax && c.tier > placement.placementTier
+  const flags = [
+    carTierLabel(c.tier),
+    c.seats ? `${c.seats} seats` : 'seats not set',
+    !fresh ? 'needs a valuation' : null,
+    overMax ? 'over income max' : null,
+    aboveTier ? 'above placement — override needed' : null,
+  ]
+  return {
+    id: c.id,
+    label: [carTitle(c), c.color, c.plate ? `plate ${c.plate}` : null, ...flags].filter(Boolean).join(' · '),
+    aboveTier,
+  }
 }
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
@@ -184,6 +219,12 @@ export default async function AdminTenantReviewPage({
   const carEligibleDate = funds ? carEligibleOn(funds.firstCarPaymentAt) : null
   const carTrusted = funds ? carTrustComplete(funds.firstCarPaymentAt) : false
   const rentReserve = funds && PROGRAMS[program].outsideLandlord ? await rentFunds(t) : null
+  // Tier placement (docs/plans/tiers.md) — VERIFIED income only; null → "verify income first".
+  const incomeCents = verifiedIncomeCents(t.employment)
+  const homeReach = incomeCents !== null ? highestHomeTierFor(incomeCents) : null
+  const carPlacement = incomeCents !== null ? carTierFor(incomeCents) : null
+  // Active fleet car's CURRENT tier, to show "at assignment → now" after a revaluation.
+  const activeFleetCar = activeCar?.carId ? await getCar(activeCar.carId) : null
   // Per-paycheck collection + statements (feature-flagged; lib/paychecks.ts, lib/statements.ts).
   const paycheckOn = paycheckCollectionEnabled()
   const [deposits, statements, statementSummary, plaidMonthly, stripeBank] =
@@ -1043,6 +1084,45 @@ export default async function AdminTenantReviewPage({
           </Card>
         )}
 
+        {/* Tier placement — ADMIN-ONLY (program values are never shown to tenants or the public). */}
+        <Card id="tiers" className="flex flex-col gap-4">
+          <h3 className="text-lg font-semibold text-olive-950 dark:text-white">Tier placement</h3>
+          {incomeCents === null || !homeReach || !carPlacement ? (
+            <p className="text-sm text-amber-700 dark:text-amber-400">
+              Verify this tenant’s income to see their home and car tiers. Tiers use verified income only, and a car
+              can’t be assigned until income is verified.
+            </p>
+          ) : (
+            <>
+              <dl className="grid gap-4 sm:grid-cols-3">
+                <Row label="Verified income" value={`${formatCents(incomeCents)}/mo`} />
+                <Row label="Max home value (36× income)" value={formatCents(homeReach.maxValueCents)} />
+                <Row
+                  label="Highest home tier"
+                  value={
+                    homeReach.partial
+                      ? `${tierText(homeReach.tier)} — only homes up to ${formatCents(homeReach.maxValueCents)}${
+                          homeReach.fullTier !== null ? `; otherwise ${tierText(homeReach.fullTier)}` : ''
+                        }`
+                      : tierText(homeReach.tier)
+                  }
+                />
+                <Row label="Max car value (12× income)" value={formatCents(carPlacement.maxValueCents)} />
+                <Row
+                  label="Highest car tier (fully affordable)"
+                  value={carPlacement.highestTier === null ? 'None — tier 0 cars only if valued ≤ max' : carTierLabel(carPlacement.highestTier)}
+                />
+                <Row label="Car placement (2 below, floor 0)" value={carTierLabel(carPlacement.placementTier)} />
+              </dl>
+              <p className="text-xs text-olive-600 dark:text-olive-500">
+                Tiers decide which home or car fits — they never change what the tenant pays (
+                {rateSummary(program)} of pay). A car above the placement tier needs a family-size override reason;
+                a car over the max value can’t be assigned at all.
+              </p>
+            </>
+          )}
+        </Card>
+
         {funds && (
           <Card className="flex flex-col gap-4">
             <h3 className="text-lg font-semibold text-olive-950 dark:text-white">Program money</h3>
@@ -1086,8 +1166,9 @@ export default async function AdminTenantReviewPage({
 
             {rentReserve?.upgradeReady && (
               <p className="text-sm font-medium text-olive-950 dark:text-white">
-                Upgrade-ready: their reserve is at least {UPGRADE_RESERVE_MONTHS} months of rent. Consider offering a
-                nicer home (higher tier). Funds stay with edynsgate and aren’t refundable.
+                Upgrade-ready: their reserve is at least {UPGRADE_RESERVE_MONTHS} months of rent and their verified
+                income reaches {homeReach ? tierText(homeReach.tier) : 'a higher tier'}. Consider offering a nicer home.
+                Funds stay with edynsgate and aren’t refundable.
               </p>
             )}
 
@@ -1135,6 +1216,21 @@ export default async function AdminTenantReviewPage({
                         Insurance (paid by edynsgate): {activeCar.insurance}
                       </p>
                     )}
+                    {(activeCar.tierAtAssignment !== undefined || activeFleetCar?.tier !== undefined) && (
+                      <p className="text-sm text-olive-950 dark:text-white">
+                        {carTierLabel(activeCar.tierAtAssignment)} at assignment
+                        {activeFleetCar?.tier !== undefined && activeFleetCar.tier !== activeCar.tierAtAssignment
+                          ? ` → now ${carTierLabel(activeFleetCar.tier)} (revalued)`
+                          : ''}
+                        . The tenant keeps the car and their payment doesn’t change.
+                      </p>
+                    )}
+                    {activeCar.override && (
+                      <p className="text-sm text-olive-600 dark:text-olive-500">
+                        Placement override ({new Date(activeCar.override.at).toLocaleDateString()}, {activeCar.override.by}):{' '}
+                        {activeCar.override.reason}
+                      </p>
+                    )}
                     <p className="text-sm text-olive-600 dark:text-olive-500">
                       The program owns this car (edynsgate, or the nonprofit for donated cars). If the tenant stops paying or leaves the program, collect the car and
                       mark it returned.
@@ -1165,7 +1261,7 @@ export default async function AdminTenantReviewPage({
                     <AssignCarForm
                       tenantId={t.id}
                       trusted={carTrusted}
-                      cars={availableCars.map((c) => ({ id: c.id, label: [carTitle(c), c.color, c.plate ? `plate ${c.plate}` : null].filter(Boolean).join(' · ') }))}
+                      cars={availableCars.map((c) => assignableCar(c, incomeCents, carPlacement))}
                       requestedCarId={carRequest?.carId}
                     />
                   </>

@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
 import { requireRole } from '@/lib/dal'
 import { listTenants } from '@/lib/tenants'
-import { programOf, PROGRAMS, isUpgradeReady } from '@/lib/programs'
+import { programOf, PROGRAMS } from '@/lib/programs'
+import { isTierUpgradeReady, verifiedIncomeCents } from '@/lib/tier-rules'
 import { balancesForTenants, sumBetween } from '@/lib/program-ledger'
 import { PortalShell } from '@/components/site/portal-shell'
 import { Card } from '@/components/elements/card'
@@ -40,8 +41,14 @@ export default async function LandlordPaymentsPage() {
     const paidCents = -paidThisMonth[i] // landlord payments are stored negative
     const heldCents = balances.get(t.id)?.rentHeldCents ?? 0
     const dueCents = Math.max(0, rentCents - paidCents)
-    // Reserve = available funds beyond what's still owed this month (lib/programs.ts upgrade rule).
-    const upgradeReady = isUpgradeReady(Math.max(0, heldCents - dueCents), rentCents)
+    // Reserve = available funds beyond what's still owed this month (lib/programs.ts upgrade rule),
+    // AND verified income must reach a higher home tier (lib/tier-rules.ts, 2026-12-16).
+    const upgradeReady = isTierUpgradeReady({
+      reserveCents: Math.max(0, heldCents - dueCents),
+      monthlyRentCents: rentCents,
+      incomeCents: verifiedIncomeCents(t.employment),
+      currentTier: t.currentTier,
+    })
     const status =
       dueCents === 0 ? 'Paid' : heldCents >= dueCents ? 'Ready to pay' : `Short ${formatCents(dueCents - heldCents)}`
     return { t, rentCents, paidCents, heldCents, dueCents, status, upgradeReady }

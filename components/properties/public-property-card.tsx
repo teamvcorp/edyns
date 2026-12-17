@@ -2,7 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { Card } from '@/components/elements/card'
 import { formatNumber, formatCurrency } from '@/lib/format'
-import { tierLabel } from '@/lib/tiers'
+import { tierText } from '@/lib/tiers'
 import type { Property } from '@/lib/properties'
 
 /** Tenant-facing listing card — no partner/admin financials (assessed, asking, equity). */
@@ -17,7 +17,7 @@ export function PublicPropertyCard({ property }: { property: Property }) {
             <div className="flex size-full items-center justify-center text-sm text-olive-500">No photo</div>
           )}
           <div className="absolute left-3 top-3 rounded-full bg-olive-950/80 px-2.5 py-0.5 text-xs font-semibold text-white">
-            Tier {property.tier ?? 0} · {tierLabel(property.tier)}
+            {tierText(property.tier)}
           </div>
         </div>
         <div className="flex flex-col gap-3 p-6 pt-2">

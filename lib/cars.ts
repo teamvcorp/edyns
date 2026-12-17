@@ -2,6 +2,7 @@ import 'server-only'
 
 import { ObjectId, type Collection } from 'mongodb'
 import { getDb, withoutNulls } from './mongodb'
+import { carTierForValue, valuationCutoff } from './tier-rules'
 
 /**
  * Car program FLEET — cars the program OWNS (edynsgate, or its nonprofit partner
@@ -19,8 +20,14 @@ import { getDb, withoutNulls } from './mongodb'
  * The available ⇄ assigned flips are ATOMIC (conditional updateOne) so two admins
  * can never hand the same car to two tenants.
  *
- * Privacy: VIN, plate and acquisition details are ADMIN-ONLY. Public pages must
- * read cars through toPublicCar(), never pass a raw Car to the browser.
+ * Privacy: VIN, plate, acquisition details, program value and valuations are
+ * ADMIN-ONLY. Public pages must read cars through toPublicCar(), never pass a
+ * raw Car to the browser.
+ *
+ * Tiers (docs/plans/tiers.md): a car's tier comes ONLY from its latest
+ * third-party valuation (recordCarValuation), never from make/model/body type.
+ * Assignment needs a valuation within VALUATION_MAX_AGE_DAYS — enforced inside
+ * the atomic markCarAssigned write.
  */
 
 import type { CarStatus, Transmission, Fuel } from './car-options'
@@ -56,16 +63,55 @@ export interface CarInput {
   source?: CarSource
 }
 
-interface CarDoc extends Omit<CarInput, 'source'> {
+/**
+ * One third-party valuation (rule 3 + "car valuation", docs/plans/tiers.md).
+ * ADMIN-ONLY. A valuation is taken at EVERY assignment; the newest one (by
+ * valuedAt) sets the car's program value and tier. The optional report file is
+ * stored encrypted in lib/car-valuations.ts (never on public storage).
+ */
+export type CarValuation = {
+  id: string
+  /** Who valued it, e.g. "Kelley Blue Book", "NADA", "dealer appraisal". */
+  provider: string
+  /** Date of the valuation itself (not when it was typed in). */
+  valuedAt: Date
+  valueCents: number
+  /** Car tier this value maps to (lib/tier-rules.ts carTierForValue). */
+  tier: number
+  /** Session name of the admin who recorded it (admin login is shared today — see CODEMAP §6). */
+  enteredBy: string
+  enteredAt: Date
+  hasReport: boolean
+}
+
+type CarValuationDoc = Omit<CarValuation, 'id'> & { _id: ObjectId }
+
+/** Tier fields are written ONLY by recordCarValuation — never by the car form. */
+type CarTierFields = {
+  /** ADMIN-ONLY. = the latest valuation's value exactly (rule 3). */
+  programValueCents?: number
+  /** Derived from programValueCents (0–5). */
+  tier?: number
+  /** valuedAt of the latest valuation — the 30-day freshness check reads this. */
+  lastValuedAt?: Date
+}
+
+interface CarDoc extends Omit<CarInput, 'source'>, CarTierFields {
   _id: ObjectId
   source?: Omit<CarSource, 'offerId'> & { offerId?: ObjectId }
+  valuations?: CarValuationDoc[]
   createdAt: Date
   updatedAt: Date
 }
 
-export type Car = CarInput & { id: string; createdAt: Date; updatedAt: Date }
+/** Admin shape (admin pages only — use toPublicCar for anything public). */
+export type Car = CarInput &
+  CarTierFields & { id: string; valuations: CarValuation[]; createdAt: Date; updatedAt: Date }
 
-/** What anyone on the internet may see. No VIN, plate, or acquisition details. */
+/**
+ * What anyone on the internet may see. No VIN, plate, acquisition details,
+ * program value or valuations — only the tier NUMBER ("Car tier 2", no dollars).
+ */
 export type PublicCar = Pick<
   Car,
   | 'id'
@@ -81,6 +127,7 @@ export type PublicCar = Pick<
   | 'description'
   | 'thumbnailUrl'
   | 'galleryUrls'
+  | 'tier'
 >
 
 let indexReady: Promise<unknown> | undefined
@@ -97,11 +144,15 @@ async function carsCollection(): Promise<Collection<CarDoc>> {
 }
 
 function toCar(doc: CarDoc): Car {
-  const { _id, source, ...rest } = withoutNulls(doc)
+  const { _id, source, valuations, ...rest } = withoutNulls(doc)
   return {
     ...rest,
     id: _id.toString(),
     source: source ? withoutNulls({ ...source, offerId: source.offerId?.toString() }) : undefined,
+    // Newest first for display.
+    valuations: (valuations ?? [])
+      .map(({ _id: vid, ...v }) => ({ ...v, id: vid.toString() }))
+      .sort((a, b) => new Date(b.valuedAt).getTime() - new Date(a.valuedAt).getTime()),
   }
 }
 
@@ -129,6 +180,7 @@ export function toPublicCar(car: Car): PublicCar {
     description: car.description,
     thumbnailUrl: car.thumbnailUrl,
     galleryUrls: car.galleryUrls,
+    tier: car.tier,
   }
 }
 
@@ -200,12 +252,66 @@ export async function countCarsByStatus(): Promise<Record<CarStatus, number>> {
   return out
 }
 
-/** Atomically reserve an available car for an assignment. False if it was taken / not available. */
-export async function markCarAssigned(id: string): Promise<boolean> {
+/**
+ * Record a third-party valuation (admin-only caller). The history entry is
+ * always appended; the car's programValueCents / tier / lastValuedAt follow the
+ * NEWEST valuation by valuedAt — so typing in an older report later doesn't
+ * roll the value back. Both writes are conditional single-document updates.
+ * Returns the car's tier before and after (the UI shows old → new).
+ */
+export async function recordCarValuation(
+  carId: string,
+  v: Omit<CarValuation, 'id' | 'enteredAt' | 'tier' | 'hasReport'> & { id: string; hasReport: boolean },
+): Promise<{ ok: true; oldTier?: number; newTier?: number } | { ok: false }> {
+  if (!ObjectId.isValid(carId) || !ObjectId.isValid(v.id)) return { ok: false }
+  const tier = carTierForValue(v.valueCents)
+  if (tier === null) return { ok: false } // invalid amount only — tier 5 is open-ended
+  const col = await carsCollection()
+  const before = await col.findOne({ _id: new ObjectId(carId) }, { projection: { tier: 1 } })
+  if (!before) return { ok: false }
+  const entry: CarValuationDoc = {
+    _id: new ObjectId(v.id),
+    provider: v.provider,
+    valuedAt: v.valuedAt,
+    valueCents: v.valueCents,
+    tier,
+    enteredBy: v.enteredBy,
+    enteredAt: new Date(),
+    hasReport: v.hasReport,
+  }
+  await col.updateOne({ _id: before._id }, { $push: { valuations: entry }, $set: { updatedAt: new Date() } })
+  // Becomes the car's current value only if it's the newest valuation.
+  await col.updateOne(
+    // `$type: 'date'` absent/null both fail the $lte branch, so { $not: { $type: 'date' } } covers "never valued".
+    { _id: before._id, $or: [{ lastValuedAt: { $not: { $type: 'date' } } }, { lastValuedAt: { $lte: v.valuedAt } }] },
+    { $set: { programValueCents: v.valueCents, tier, lastValuedAt: v.valuedAt } },
+  )
+  const after = await col.findOne({ _id: before._id }, { projection: { tier: 1 } })
+  return { ok: true, oldTier: before.tier ?? undefined, newTier: after?.tier ?? undefined }
+}
+
+/**
+ * ATOMICALLY reserve an available car for an assignment (available → assigned).
+ *
+ * The filter re-checks, inside the same single-document write, everything the
+ * action validated: the car is still available, still carries EXACTLY the
+ * program value the tier rules were checked against (a revaluation in between
+ * fails the reserve), and that value comes from a valuation within
+ * VALUATION_MAX_AGE_DAYS (lib/programs.ts). False → taken, revalued or stale.
+ */
+export async function markCarAssigned(
+  id: string,
+  checked: { programValueCents: number; now: Date },
+): Promise<boolean> {
   if (!ObjectId.isValid(id)) return false
   const col = await carsCollection()
   const res = await col.updateOne(
-    { _id: new ObjectId(id), status: 'available' },
+    {
+      _id: new ObjectId(id),
+      status: 'available',
+      programValueCents: checked.programValueCents,
+      lastValuedAt: { $gte: valuationCutoff(checked.now), $lte: checked.now },
+    },
     { $set: { status: 'assigned', updatedAt: new Date() } },
   )
   return res.modifiedCount === 1

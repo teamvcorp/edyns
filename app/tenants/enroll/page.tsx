@@ -9,7 +9,7 @@ import { TenantEnrollForm } from '@/components/auth/tenant-enroll-form'
 import { getValidInviteByToken } from '@/lib/invites'
 import { getPropertyById } from '@/lib/properties'
 import { formatAddress } from '@/lib/format'
-import { tierLabel } from '@/lib/tiers'
+import { tierText } from '@/lib/tiers'
 import { ProgramCards } from '@/components/tenants/program-cards'
 import { PROGRAMS, isProgramId, type ProgramId } from '@/lib/programs'
 import { REQUIRED_WEEKLY_HOURS } from '@/lib/stripe'
@@ -97,7 +97,7 @@ export default async function TenantEnrollPage({
                 You’re applying with interest in {formatAddress(showProperty.address)}
               </p>
               <p className="text-olive-600 dark:text-olive-500">
-                Tier {showProperty.tier ?? 0} · {tierLabel(showProperty.tier)}. We’ve noted your interest — you can request
+                {tierText(showProperty.tier)}. We’ve noted your interest — you can request
                 to move in once your application is approved.{' '}
                 <Link href={`/properties/${showProperty.id}`}>View this home</Link>
               </p>

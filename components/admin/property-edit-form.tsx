@@ -5,8 +5,8 @@ import { Button } from '@/components/elements/button'
 import { ImageUploader } from '@/components/partners/image-uploader'
 import { updatePropertyAction, type PropertyEditState } from '@/app/actions/admin'
 import { createPropertyByAdmin } from '@/app/actions/admin-create'
-import { TIERS } from '@/lib/tiers'
-import type { Property } from '@/lib/properties'
+import type { AdminProperty } from '@/lib/properties'
+import { HomeValueFields, homeValueDefaults } from '@/components/admin/home-value-fields'
 
 import { inputClass } from '@/components/elements/input'
 
@@ -66,7 +66,8 @@ export function PropertyEditForm({
   partners,
   defaultPartnerId,
 }: {
-  property?: Property
+  /** Admin pages only (getAdminPropertyById) — carries the admin-only value fields. */
+  property?: AdminProperty
   partners: PartnerOption[]
   /** Create mode: pre-select this partner (e.g. when arriving from a partner page). */
   defaultPartnerId?: string
@@ -78,6 +79,7 @@ export function PropertyEditForm({
   const [owner, setOwner] = useState<string>(state?.values?.partnerId ?? property?.partnerId ?? defaultPartnerId ?? '')
   const transferring = !isCreate && owner !== property.partnerId
   const a = property?.address
+  const valueDefaults = homeValueDefaults(property)
 
   return (
     <form action={formAction} className="flex flex-col gap-8">
@@ -158,22 +160,12 @@ export function PropertyEditForm({
           />
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="flex flex-col gap-1.5 text-sm font-medium text-olive-950 dark:text-white">
-            Housing tier
-            <select name="tier" defaultValue={state?.values?.tier ?? property?.tier ?? ''} className={inputClass}>
-              <option value="">Select tier…</option>
-              {TIERS.map((t) => (
-                <option key={t.value} value={t.value}>
-                  {t.value} · {t.label}
-                </option>
-              ))}
-            </select>
-            {state?.errors?.tier && (
-              <span role="alert" className="text-xs font-normal text-red-600 dark:text-red-400">
-                {state.errors.tier}
-              </span>
-            )}
-          </label>
+          {/* Tier is DERIVED from the program value on the server — no tier picker (docs/plans/tiers.md). */}
+          <HomeValueFields
+            initialCostDollars={state?.values?.purchaseCost ?? valueDefaults.initialCostDollars}
+            initialValueDollars={state?.values?.programValue ?? valueDefaults.initialValueDollars}
+            errors={{ purchaseCost: state?.errors?.purchaseCost, programValue: state?.errors?.programValue }}
+          />
           <Field
             label="Income requirement (USD/mo)"
             name="incomeRequirement"

@@ -3,6 +3,7 @@ import NextImage from 'next/image'
 import { requireRole } from '@/lib/dal'
 import { listAllCars, carTitle, type Car } from '@/lib/cars'
 import { CAR_STATUS_LABELS } from '@/lib/car-options'
+import { carTierLabel } from '@/lib/car-tiers'
 import { listPendingCarRequests } from '@/lib/car-requests'
 import { countPendingCarOffers } from '@/lib/car-offers'
 import { getTenantById } from '@/lib/tenants'
@@ -125,6 +126,8 @@ export default async function AdminCarsPage() {
                       </Link>
                       <p className="text-xs text-olive-600 dark:text-olive-500">
                         {[
+                          carTierLabel(c.tier),
+                          c.seats ? `${c.seats} seats` : null,
                           c.color,
                           c.mileage !== undefined ? `${c.mileage.toLocaleString()} mi` : null,
                           c.plate ? `plate ${c.plate}` : null,

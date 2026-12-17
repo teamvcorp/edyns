@@ -10,6 +10,7 @@ import { Text } from '@/components/elements/text'
 import { Breadcrumbs } from '@/components/elements/breadcrumbs'
 import { StripeImportForm } from '@/components/admin/stripe-import-form'
 import { formatAddress } from '@/lib/format'
+import { tierText } from '@/lib/tiers'
 
 export const metadata: Metadata = { title: 'Import from Stripe' }
 
@@ -36,7 +37,7 @@ export default async function AdminImportStripePage({
     .map((t) => ({ id: t.id, name: t.name, email: t.email, household: 1 + t.adults.length + t.children.length }))
   const propertyOptions = properties.map((p) => ({
     id: p.id,
-    label: `${formatAddress(p.address)} · Tier ${p.tier ?? 0}`,
+    label: `${formatAddress(p.address)} · ${tierText(p.tier)}`,
   }))
 
   return (

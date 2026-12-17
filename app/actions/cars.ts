@@ -3,7 +3,12 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { requireRole } from '@/lib/dal'
-import { createCar, getCar, updateCar } from '@/lib/cars'
+import { ObjectId } from 'mongodb'
+import { createCar, getCar, updateCar, recordCarValuation } from '@/lib/cars'
+import { saveValuationReport, MAX_VALUATION_REPORT_BYTES } from '@/lib/car-valuations'
+import { checkUpload } from '@/lib/files'
+import { parseDollarsToCents } from '@/lib/tier-rules'
+import { carTierLabel } from '@/lib/car-tiers'
 import { parseCarForm } from '@/lib/car-input'
 import { createCarRequest, closeCarRequest, getCarRequest } from '@/lib/car-requests'
 import { getActiveCar } from '@/lib/car-assignments'
@@ -72,6 +77,73 @@ export async function updateCarAction(_prev: CarEditState, fd: FormData): Promis
   if (res === 'bad_status') return { message: 'Assigned cars change status only by returning them on the tenant page.' }
   revalidateCatalog(id)
   return { ok: true }
+}
+
+// ---- Admin: third-party valuations (tiers, docs/plans/tiers.md) ------------
+
+export type CarValuationState = { error?: string; ok?: string } | undefined
+
+const VALUATION_ERRORS = {
+  missing: '',
+  'too-big': 'That report is over 4 MB — upload a smaller PDF or image.',
+  'bad-type': 'Reports must be a PDF, JPEG, PNG or WebP file.',
+} as const
+
+/**
+ * Record a valuation. The value becomes the car's program value (if it's the
+ * newest) and its tier is re-derived on the server — the form's preview is
+ * never trusted.
+ */
+export async function recordCarValuationAction(_prev: CarValuationState, fd: FormData): Promise<CarValuationState> {
+  const session = await requireRole('admin', '/admin/login')
+  const carId = String(fd.get('carId') ?? '')
+  const provider = String(fd.get('provider') ?? '').trim()
+  const dateRaw = String(fd.get('valuedAt') ?? '').trim()
+  const valueCents = parseDollarsToCents(String(fd.get('value') ?? ''))
+
+  const car = await getCar(carId)
+  if (!car) return { error: 'Car not found.' }
+  if (provider.length < 2 || provider.length > 100) return { error: 'Enter who valued the car (e.g. Kelley Blue Book).' }
+
+  // yyyy-mm-dd → UTC midnight. Must be a real past-or-today date.
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateRaw)) return { error: 'Enter the valuation date.' }
+  const valuedAt = new Date(`${dateRaw}T00:00:00.000Z`)
+  if (Number.isNaN(valuedAt.getTime()) || valuedAt.getUTCFullYear() < 2000) return { error: 'Enter a valid valuation date.' }
+  if (valuedAt.getTime() > Date.now()) return { error: 'The valuation date can’t be in the future.' }
+
+  // Any valid amount gets a tier: car tier 5 is open-ended ("$30,001+"). Rule 1
+  // (≤ 12× the tenant's verified income) is checked when the car is assigned.
+  if (typeof valueCents !== 'number' || valueCents <= 0) return { error: 'Enter the valuation in dollars.' }
+
+  // Optional report file: checked by its BYTES, then stored encrypted (never a public URL).
+  const file = fd.get('report')
+  const valuationId = new ObjectId().toString()
+  let hasReport = false
+  if (file instanceof File && file.size > 0) {
+    const checked = await checkUpload(file, MAX_VALUATION_REPORT_BYTES)
+    if (!checked.ok) return { error: VALUATION_ERRORS[checked.error] || 'Upload a report file.' }
+    await saveValuationReport(carId, valuationId, checked)
+    hasReport = true
+  }
+
+  const res = await recordCarValuation(carId, {
+    id: valuationId,
+    provider,
+    valuedAt,
+    valueCents,
+    enteredBy: session.name || session.sub,
+    hasReport,
+  })
+  if (!res.ok) return { error: 'Could not record the valuation — refresh and try again.' }
+
+  revalidateCatalog(carId) // admin tenant pages are dynamic (session cookie), so they re-read the new tier
+  const change =
+    res.oldTier === undefined
+      ? `now ${carTierLabel(res.newTier)}`
+      : res.oldTier === res.newTier
+        ? `still ${carTierLabel(res.newTier)}`
+        : `${carTierLabel(res.oldTier)} → ${carTierLabel(res.newTier)}`
+  return { ok: `Valuation recorded — ${change}.` }
 }
 
 // ---- Tenant: request a car -------------------------------------------------

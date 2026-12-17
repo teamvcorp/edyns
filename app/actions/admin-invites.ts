@@ -8,7 +8,7 @@ import { createInvite, reissueInvite, getInviteById, INVITE_TTL_DAYS, type Tenan
 import { sendTenantInviteEmail } from '@/lib/email'
 import { rateLimit } from '@/lib/ratelimit'
 import { formatAddress } from '@/lib/format'
-import { tierLabel } from '@/lib/tiers'
+import { tierText } from '@/lib/tiers'
 import { logError } from '@/lib/log'
 
 export type InviteState = { errors?: Record<string, string>; values?: Record<string, string>; message?: string } | undefined
@@ -33,7 +33,7 @@ async function emailInvite(invite: TenantInvite, token: string): Promise<boolean
     if (p && p.status === 'approved') {
       property = {
         address: formatAddress(p.address),
-        tierLabel: `Tier ${p.tier ?? 0} · ${tierLabel(p.tier)}`,
+        tierLabel: tierText(p.tier),
         url: `${baseUrl}/properties/${p.id}`,
         thumbnailUrl: p.thumbnailUrl,
       }

@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { requireRole } from '@/lib/dal'
 import { listApprovedProperties } from '@/lib/properties'
 import { formatAddress } from '@/lib/format'
-import { tierLabel } from '@/lib/tiers'
+import { tierText } from '@/lib/tiers'
 import { Container } from '@/components/elements/container'
 import { Card } from '@/components/elements/card'
 import { Eyebrow } from '@/components/elements/eyebrow'
@@ -43,7 +43,7 @@ export default async function AdminInviteTenantPage() {
           <TenantInviteForm
             properties={properties.map((p) => ({
               id: p.id,
-              label: `${formatAddress(p.address)} — Tier ${p.tier ?? 0} · ${tierLabel(p.tier)}`,
+              label: `${formatAddress(p.address)} — ${tierText(p.tier)}`,
             }))}
           />
         </Card>

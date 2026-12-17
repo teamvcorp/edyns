@@ -2,6 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { Card } from '@/components/elements/card'
 import { FUEL_LABELS } from '@/lib/car-options'
+import { carTierLabel } from '@/lib/car-tiers'
 import type { PublicCar } from '@/lib/cars'
 
 /** Builds "2019 Honda Civic LX" without importing server-only lib/cars at runtime. */
@@ -9,9 +10,13 @@ export function publicCarTitle(car: Pick<PublicCar, 'year' | 'make' | 'model' | 
   return [car.year, car.make, car.model, car.trim].filter(Boolean).join(' ')
 }
 
-/** "42,000 mi · 5 seats · Automatic · Hybrid" */
+/**
+ * "Car tier 2 · 42,000 mi · 5 seats · Automatic · Hybrid". The tier NUMBER is the
+ * only tier info public pages show — never the car's value or the dollar bands.
+ */
 export function carSpecs(car: PublicCar): string {
   return [
+    car.tier !== undefined && car.tier !== null ? carTierLabel(car.tier) : null,
     car.mileage !== undefined && car.mileage !== null ? `${car.mileage.toLocaleString()} mi` : null,
     car.seats ? `${car.seats} seats` : null,
     car.transmission ? car.transmission[0].toUpperCase() + car.transmission.slice(1) : null,
